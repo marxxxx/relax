@@ -1,11 +1,11 @@
+import * as THREE from './three.js';
 import {isMobile,smooth,fbm,distSeg} from './util.js';
-import {LAKE,FIRE,SEA,coastEdge,heightAt,pathDist,riverAt} from './world.js';
+import {LAKE,FIRE,SEA,coastEdge,heightAt,pathDist,riverAt,TS,TSEG} from './world.js';
 import {scene} from './renderer.js';
 import {weatherize,WU,WATER_NOISE,WATER_TAIL} from './materials.js';
 import {state,cur} from './state.js';
 
 // ---------- terrain ----------
-const TS=1600,TSEG=isMobile?240:580;   // big enough to hold the far plain and the outer ring
 const tg=new THREE.PlaneGeometry(TS,TS,TSEG,TSEG);tg.rotateX(-Math.PI/2);
 const tp=tg.attributes.position;
 for(let i=0;i<tp.count;i++){tp.setY(i,heightAt(tp.getX(i),tp.getZ(i)));}
@@ -52,7 +52,7 @@ terrain.receiveShadow=true;scene.add(terrain);
 // the forest rim mirrored in calm water, sun/moon glint. Still water, so the ripples drift with the wind instead of a current:
 // gusts roughen passing patches (cat's paws), a storm raises whitecaps, wind lanes and surf on the lee shore, rain adds rings.
 const WL=-1.0;   // water level; the wind blows toward +x, as trees, grass and smoke lean
-const lakeU={...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),uTime:WU.uTime,   // fog uniforms: built-in fog (WebGL1, VR)
+const lakeU={...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),uTime:WU.uTime,   // fog uniforms: built-in fog (VR)
   uWind:WU.uWind,uRain:{value:0},uStorm:{value:0},
   uOff:{value:new THREE.Vector2()},uGust:{value:new THREE.Vector2()},uC:{value:new THREE.Vector2(LAKE.x,LAKE.z)},
   uSunDir:{value:new THREE.Vector3()},uSunCol:{value:new THREE.Color()},uSkyTop:{value:new THREE.Color()},uSkyHor:{value:new THREE.Color()},

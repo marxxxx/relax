@@ -1,4 +1,4 @@
-import {LAKE,SEA,heightAt,riverAt} from './world.js';
+import {LAKE,SEA,heightAt,meshHeight,riverAt} from './world.js';
 import {HX,HZ,GF,UF,STAIR,BALC,stairH} from './house.js';
 
 // colliders for walking: boxes [minX,maxX,minZ,maxZ,minY?,maxY?] and circles [x,z,r]; a box with a
@@ -26,5 +26,5 @@ export function floorAt(x,z,y=0){
   if(Math.abs(x)<HX&&Math.abs(z)<HZ)return y>1.8?UF:GF;
   if(x>BALC.x0&&x<=BALC.x1&&Math.abs(z)<BALC.hz&&y>2)return UF;
   if(Math.abs(x)<4.6&&z>=HZ&&z<5.2)return .41;
-  return Math.max(heightAt(x,z),Math.abs(x)<HX+.2&&Math.abs(z)<HZ+.2?.3:-99);}
+  return Math.max(heightAt(x,z),meshHeight(x,z),Math.abs(x)<HX+.2&&Math.abs(z)<HZ+.2?.3:-99);}
 export const isInside=(x,z)=>Math.abs(x)<4.2&&Math.abs(z)<2.95;
