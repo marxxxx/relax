@@ -1,27 +1,29 @@
+import * as THREE from './three.js';
 import {$,isMobile} from './util.js';
 
 // ---------- renderer / scene ----------
 export const canvas=$('scene');
 export let renderer;
-// WebGL2 renders through the post pass (FXAA) into the canvas, so its MSAA would only cost bandwidth: ask for a WebGL2 context without it
-// (same attributes three would request); WebGL1 falls back to three's own context with MSAA
+// the canvas renders through the post pass (FXAA), so its MSAA would only cost bandwidth: a WebGL2 context without it
+// (same attributes three would request). three ≥r163 needs WebGL2.
 const gl2=canvas.getContext('webgl2',{alpha:false,depth:true,stencil:false,antialias:false,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:'high-performance',xrCompatible:true});
-try{renderer=new THREE.WebGLRenderer(gl2?{canvas,context:gl2}:{canvas,antialias:!isMobile||devicePixelRatio<2,powerPreference:'high-performance'});}
-catch(e){ $('loader').innerHTML='<p>Dein Browser kann hier kein WebGL starten. Versuche Chrome, Safari oder Firefox in aktueller Version.</p>'; throw e; }
+const noGL=()=>{$('loader').innerHTML='<p>Dein Browser kann hier kein WebGL starten. Versuche Chrome, Safari oder Firefox in aktueller Version.</p>';};
+if(!gl2){noGL();throw new Error('WebGL2 missing');}
+try{renderer=new THREE.WebGLRenderer({canvas,context:gl2});}
+catch(e){ noGL(); throw e; }
 renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.5:2));
 renderer.setSize(innerWidth,innerHeight);
-renderer.outputEncoding=THREE.sRGBEncoding;
-export const POST=renderer.capabilities.isWebGL2;
-renderer.toneMapping=POST?THREE.NoToneMapping:THREE.CustomToneMapping;   // Custom: ACES + grade (below)
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.NoToneMapping;   // post pass tone-maps; VR (built-in path): CustomToneMapping = ACES + grade (below)
 renderer.toneMappingExposure=1.0;
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 
 export const scene=new THREE.Scene();
-export const fogX=new THREE.FogExp2(0xaabbcc,.003);   // built-in fog: WebGL1, and in VR (no post pass there)
-scene.fog=POST?null:fogX;
-// ---------- built-in look (WebGL1, VR): height fog + colour grade, patched into three's shader chunks before any material compiles ----------
-// The post pass (post.js) does both on WebGL2; without it (scene.fog=fogX) the FogExp2 path becomes the same analytic height fog and
+export const fogX=new THREE.FogExp2(0xaabbcc,.003);   // built-in fog: VR (no post pass there)
+scene.fog=null;
+// ---------- built-in look (VR): height fog + colour grade, patched into three's shader chunks before any material compiles ----------
+// The post pass (post.js) does both outside VR; without it (scene.fog=fogX) the FogExp2 path becomes the same analytic height fog and
 // CustomToneMapping becomes ACES + the post pass's grade. Extra uniforms are shared by reference: plain {x,y,z(,w)} objects survive
 // three's cloneUniforms (only Vector/Color/… get cloned) and upload like vectors. environment.js writes them.
 // BI.fogH: start distance, height falloff, haze · fogSun/fogDir: sun-side fog tint · gradeA: shadow tint + saturation · gradeB: highlight tint + strength
@@ -32,11 +34,11 @@ export const BIU={bFogH:{value:BI.fogH},bFogSun:{value:BI.fogSun},bFogDir:{value
 const m3=new THREE.Matrix3(),v3=new THREE.Vector3();
 scene.onBeforeRender=(r,s,cam)=>{if(!s.fog)return;BI.camRot.set(m3.setFromMatrix4(cam.matrixWorld).elements);v3.setFromMatrixPosition(cam.matrixWorld);BI.camPos.x=v3.x;BI.camPos.y=v3.y;BI.camPos.z=v3.z;};
 {const SC=THREE.ShaderChunk;
-  SC.fog_pars_vertex='#ifdef USE_FOG\n varying float fogDepth;\n #ifdef FOG_EXP2\n  uniform mat3 bCamRot;varying vec3 vFogRay;\n #endif\n#endif';
+  SC.fog_pars_vertex='#ifdef USE_FOG\n varying float vFogDepth;\n #ifdef FOG_EXP2\n  uniform mat3 bCamRot;varying vec3 vFogRay;\n #endif\n#endif';
   // ray from the camera in world space (both eyes share the head's rotation; their few cm offset doesn't matter for fog)
-  SC.fog_vertex='#ifdef USE_FOG\n fogDepth=-mvPosition.z;\n #ifdef FOG_EXP2\n  vFogRay=bCamRot*mvPosition.xyz;\n #endif\n#endif';
+  SC.fog_vertex='#ifdef USE_FOG\n vFogDepth=-mvPosition.z;\n #ifdef FOG_EXP2\n  vFogRay=bCamRot*mvPosition.xyz;\n #endif\n#endif';
   SC.fog_pars_fragment=`#ifdef USE_FOG
- uniform vec3 fogColor;varying float fogDepth;
+ uniform vec3 fogColor;varying float vFogDepth;
  #ifdef FOG_EXP2
   uniform float fogDensity;uniform vec3 bFogH,bFogSun,bFogDir,bCamPos;varying vec3 vFogRay;
   float hFog(out vec3 fc){   // as post.js: density thinning with height, from a start distance, plus a little haze
@@ -57,7 +59,7 @@ scene.onBeforeRender=(r,s,cam)=>{if(!s.fog)return;BI.camRot.set(m3.setFromMatrix
  #ifdef FOG_EXP2
   vec3 fogC;float fogFactor=hFog(fogC);gl_FragColor.rgb=mix(gl_FragColor.rgb,fogC,fogFactor);
  #else
-  float fogFactor=smoothstep(fogNear,fogFar,fogDepth);gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fogFactor);
+  float fogFactor=smoothstep(fogNear,fogFar,vFogDepth);gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fogFactor);
  #endif
 #endif`;
   // grade as post.js (applied there in sRGB, here on an approximate sRGB of the ACES result); strength 0 = plain ACES, which is also what

@@ -1,3 +1,4 @@
+import * as THREE from './three.js';
 import {isMobile,rnd} from './util.js';
 import {scene} from './renderer.js';
 import {particles} from './particles.js';

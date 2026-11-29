@@ -6,11 +6,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
 import {fileURLToPath} from 'node:url';
+import {registerHooks} from 'node:module';
 
 // browser globals that web/js/util.js + world.js touch at import time
 globalThis.matchMedia=()=>({matches:false});
 globalThis.innerWidth=1200;globalThis.innerHeight=800;
-globalThis.THREE={Vector3:class{constructor(x=0,y=0,z=0){this.x=x;this.y=y;this.z=z;}}};
+// web/js/three.js imports the bare specifier 'three' (import map in the browser): resolve it to a stub with what world.js/util.js use at import
+const STUB='export class Vector3{constructor(x=0,y=0,z=0){this.x=x;this.y=y;this.z=z;}}\nexport const ColorManagement={enabled:true};';
+registerHooks({resolve:(s,c,next)=>s==='three'?{url:'data:text/javascript,'+encodeURIComponent(STUB),shortCircuit:true}:next(s,c)});
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const W=await import(url.pathToFileURL(path.join(root,'web/js/world.js')).href);

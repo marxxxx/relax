@@ -1,5 +1,6 @@
 // VR mode (WebXR) for phone-in-headset viewers (Cardboard): head rotation only, one button (tap).
 // Look at the ground + tap = jump there; look ahead / up + tap = next viewpoint. No post pass in VR (post.js useBuiltIn).
+import * as THREE from './three.js';
 import {$,clamp,isMobile} from './util.js';
 import {renderer,scene,camera,rig} from './renderer.js';
 import {skyU} from './sky.js';
@@ -47,7 +48,7 @@ const dot=mk(new THREE.CircleGeometry(.007,12),0xffffff,.75,camera);dot.position
 const ring=mk(new THREE.RingGeometry(.17,.25,32).rotateX(-Math.PI/2),0xffffff,.85,scene);
 const veil=mk(new THREE.SphereGeometry(.25,16,8),0x000000,0,camera);veil.material.side=THREE.BackSide;veil.renderOrder=1000;
 const lc=document.createElement('canvas');lc.width=1024;lc.height=256;const lx=lc.getContext('2d');
-const ltex=new THREE.CanvasTexture(lc);ltex.encoding=THREE.sRGBEncoding;
+const ltex=new THREE.CanvasTexture(lc);ltex.colorSpace=THREE.SRGBColorSpace;
 const label=mk(new THREE.PlaneGeometry(1.6,.4),0xffffff,1,scene);label.material.map=ltex;
 export const HUD={dot,ring,label};
 let lText=null,msgT=0,lYaw=0,lFollow=false,lSnap=true;

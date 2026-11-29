@@ -1,5 +1,6 @@
 // The far world beyond the mountains: yurt camp on the plain, river water, pass cairns, plain trees and grass.
 // Imported LAST in main.js, so the seeded rnd() layout of the rest of the world is unchanged.
+import * as THREE from './three.js';
 import {isMobile,rnd,hash,smooth,clamp,chunkInstances} from './util.js';
 import {SEA,coastEdge,RIVERS,FAR_TRAIL,riverDist,riverAt,riverNear,heightAt,pathDist} from './world.js';
 import {scene} from './renderer.js';
@@ -73,7 +74,7 @@ firePit(CAMP.x-6,CAMP.z-4,false);
 // One ribbon mesh per river, laid out in river space (s = metres downstream, l = metres across), so the ripple pattern can be
 // advected with the current. Water is transparent by depth (the bed shows through in the shallows), reflects the sky and,
 // near the horizon, the dark banks; riffles and white water appear where the river runs steep or shallow.
-const riverU={...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),uTime:WU.uTime,   // fog uniforms: built-in fog (WebGL1, VR)
+const riverU={...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),uTime:WU.uTime,   // fog uniforms: built-in fog (VR)
   uWind:WU.uWind,uRain:{value:0},
   uSunDir:{value:new THREE.Vector3()},uSunCol:{value:new THREE.Color()},
   uSkyTop:{value:new THREE.Color()},uSkyHor:{value:new THREE.Color()},

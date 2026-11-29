@@ -1,6 +1,7 @@
 // Per-frame lighting: sun and moon, sky colours, fog and colour grade, window glow and fire light.
+import * as THREE from './three.js';
 import {lerp,smooth} from './util.js';
-import {renderer,scene,camera,POST,fogX,BI} from './renderer.js';
+import {renderer,scene,camera,fogX,BI} from './renderer.js';
 import {canvasTex} from './textures.js';
 import {FIRE} from './world.js';
 import {WU} from './materials.js';
@@ -22,7 +23,7 @@ const env={top,hor,sunCol,sunDir};
 // point-light shadow cubes cost 6 scene passes each: re-render them at a quarter of the frame rate, staggered (only animals and the door move in them)
 fireLight.shadow.autoUpdate=hearthLight.shadow.autoUpdate=false;fireLight.shadow.needsUpdate=hearthLight.shadow.needsUpdate=true;
 let shF=0;
-// glow around sun/moon and the campfire: a stand-in for bloom on the built-in path (VR, WebGL1); depth-tested, so trees and hills cut it
+// glow around sun/moon and the campfire: a stand-in for bloom on the built-in path (VR); depth-tested, so trees and hills cut it
 const gTex=canvasTex(128,128,(g,w)=>{const gr=g.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.12,'rgba(255,255,255,.5)');
   gr.addColorStop(.4,'rgba(255,255,255,.12)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,w,w);});
 const glowS=s=>{const m=new THREE.Sprite(new THREE.SpriteMaterial({map:gTex,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,transparent:true}));
@@ -63,7 +64,7 @@ export function updateEnvironment(dt){
   hemi.groundColor.setHex(0x3b3322).convertSRGBToLinear().multiplyScalar(.5+.9*day);
   hemi.intensity=(.34+day*.36)*(1-cur.storm*.25)+state.flash*2.5+state.snowCover*.15*day;
 
-  // fog and colour grade: the post pass (WebGL2) or the same values in the built-in path's shader chunks (WebGL1, VR; renderer.js)
+  // fog and colour grade: the post pass or the same values in the built-in path's shader chunks (VR; renderer.js)
   const fogDens=(.0026+cur.fog*.032+cur.rain*.006+cur.snow*.009)*(1-state.indoor*.85);
   const expo=1.0+night*.25*(1-state.indoor)+state.indoor*.3*day;
   const fStart=lerp(40,3,Math.max(cur.fog,cur.snow*.6,cur.rain*.4))*(1-state.indoor*.7),fFall=lerp(.026,.015,cur.fog),fHaze=.0006*(1-state.indoor*.9)+cur.fog*.004;
@@ -72,7 +73,7 @@ export function updateEnvironment(dt){
   sT.setRGB(.55,.72,.85).lerp(c.setRGB(.62,.45,.85),golden).lerp(c.setRGB(.38,.5,.92),night*.85).lerp(c.setRGB(.62,.46,.4),state.indoor*.7);
   hT.setRGB(1,.93,.78).lerp(c.setRGB(1,.68,.42),golden).lerp(c.setRGB(.7,.85,1),night*.7).lerp(c.setRGB(1,.74,.48),state.indoor*.6);
   const sat=1.1-cur.storm*.15-cur.fog*.08;
-  if(!POST||state.xr){fogX.color.copy(hor);fogX.density=fogDens*.55;renderer.toneMappingExposure=expo;
+  if(state.xr){fogX.color.copy(hor);fogX.density=fogDens*.55;renderer.toneMappingExposure=expo;
     Object.assign(BI.fogH,{x:fStart,y:fFall,z:fHaze});Object.assign(BI.fogSun,{x:fSun.r,y:fSun.g,z:fSun.b});Object.assign(BI.fogDir,{x:sunDir.x,y:sunDir.y,z:sunDir.z});
     Object.assign(BI.gradeA,{x:sT.r,y:sT.g,z:sT.b,w:sat});Object.assign(BI.gradeB,{x:hT.r,y:hT.g,z:hT.b,w:1});}
   else{const C=PP.comp.uniforms;
@@ -93,7 +94,7 @@ export function updateEnvironment(dt){
   const glow=Math.max(night,cl*.35,(1-day)*.6);
   glowMat.opacity=glow*.55;winLight.intensity=glow*1.4;
   const fireScale=1-cur.rain*.55;
-  const bi=!POST||state.xr;GLOW.sun.visible=GLOW.fire.visible=bi;
+  const bi=state.xr;GLOW.sun.visible=GLOW.fire.visible=bi;
   if(bi){camera.getWorldPosition(c2v);GLOW.sun.position.copy(c2v).addScaledVector(ld,1200);
     GLOW.sun.material.color.copy(useSun?sunCol:c.setRGB(.62,.7,1)).multiplyScalar(useSun?.55*day*(1-cl*.85):.18*night*(1-cl*.9));
     GLOW.fire.material.color.setRGB(1,.45,.15).multiplyScalar(fireScale*(.25+night*.45)*(1-state.indoor*.6));}

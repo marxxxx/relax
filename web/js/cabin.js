@@ -1,3 +1,4 @@
+import * as THREE from './three.js';
 import {scene} from './renderer.js';
 import {std,weatherize} from './materials.js';
 import {logTex} from './textures.js';

@@ -1,3 +1,4 @@
+import * as THREE from './three.js';
 import {isMobile,fbm,rnd,chunkInstances} from './util.js';
 import {LAKE,SEA,coastEdge,heightAt,pathDist} from './world.js';
 import {scene} from './renderer.js';

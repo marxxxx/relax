@@ -1,4 +1,5 @@
 // Terrain height field and landmarks: lake, campfire, coast, trail, ravine and the paths up to the summits.
+import * as THREE from './three.js';
 import {clamp,smooth,fbm,vnoise,hash} from './util.js';
 
 export const LAKE={x:30,z:-24,r:13};

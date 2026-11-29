@@ -1,3 +1,4 @@
+import * as THREE from './three.js';
 // shared weather uniforms used by several materials
 export const WU={uTime:{value:0},uWind:{value:.25},uSnow:{value:0},uWet:{value:0},uSunDir:{value:new THREE.Vector3(0,1,0)},uSunCol:{value:new THREE.Color(0,0,0)}};
 
@@ -46,9 +47,9 @@ export const WATER_TAIL=`
         #ifdef FOG_EXP2
           vec3 fogC;float fogFactor=hFog(fogC);   // height fog (renderer.js)
         #else
-          vec3 fogC=fogColor;float fogFactor=smoothstep(fogNear,fogFar,fogDepth);
+          vec3 fogC=fogColor;float fogFactor=smoothstep(fogNear,fogFar,vFogDepth);
         #endif
         gl_FragColor.rgb=mix(gl_FragColor.rgb,fogC*gl_FragColor.a,fogFactor);
       #endif
       #include <tonemapping_fragment>
-      #include <encodings_fragment>`;
+      #include <colorspace_fragment>`;

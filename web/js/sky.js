@@ -1,3 +1,4 @@
+import * as THREE from './three.js';
 import {scene} from './renderer.js';
 import {WU} from './materials.js';
 
@@ -54,7 +55,7 @@ export const sky=new THREE.Mesh(new THREE.SphereGeometry(1600,48,24),new THREE.S
     col+=vec3(0.85,0.9,1.0)*uFlash;
     gl_FragColor=vec4(col,1.0);
     #include <tonemapping_fragment>
-    #include <encodings_fragment>
+    #include <colorspace_fragment>
     #include <fog_fragment>
   }`
 }));

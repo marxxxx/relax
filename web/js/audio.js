@@ -1,3 +1,4 @@
+import * as THREE from './three.js';
 import {$,clamp} from './util.js';
 import {FIRE,coastEdge,riverDist} from './world.js';
 import {camera} from './renderer.js';

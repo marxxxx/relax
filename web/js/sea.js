@@ -1,3 +1,4 @@
+import * as THREE from './three.js';
 import {smooth} from './util.js';
 import {SEA} from './world.js';
 import {scene} from './renderer.js';
@@ -7,7 +8,7 @@ import {state,cur} from './state.js';
 // ---------- sea ----------
 const seaU={uTime:WU.uTime,uWind:WU.uWind,uSunDir:{value:new THREE.Vector3()},uSunCol:{value:new THREE.Color()},uSkyTop:{value:new THREE.Color()},
   uSkyHor:{value:new THREE.Color()},uDeep:{value:new THREE.Color()},uFoam:{value:new THREE.Color()},uRain:{value:0},
-  ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)};   // fog (+grade) uniforms: built-in path (WebGL1, VR); post.js fogs it on WebGL2
+  ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)};   // fog (+grade) uniforms: built-in path (VR); post.js fogs it otherwise
 const sea=new THREE.Mesh(new THREE.PlaneGeometry(2600,4200,1,1).rotateX(-Math.PI/2),new THREE.ShaderMaterial({uniforms:seaU,fog:true,
   vertexShader:`varying vec3 vW;
   #include <fog_pars_vertex>
@@ -43,7 +44,7 @@ const sea=new THREE.Mesh(new THREE.PlaneGeometry(2600,4200,1,1).rotateX(-Math.PI
     col=mix(col,uDeep*1.6,smoothstep(-3.0,0.0,sh)*0.25);
     gl_FragColor=vec4(col,1.0);
     #include <tonemapping_fragment>
-    #include <encodings_fragment>
+    #include <colorspace_fragment>
     #include <fog_fragment>
   }`}));
 sea.position.set(-1340,SEA,0);sea.frustumCulled=false;scene.add(sea);

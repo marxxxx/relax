@@ -1,3 +1,4 @@
+import * as THREE from './three.js';
 import {isMobile} from './util.js';
 import {scene} from './renderer.js';
 import {std} from './materials.js';

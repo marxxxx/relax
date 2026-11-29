@@ -1,3 +1,4 @@
+import * as THREE from './three.js';
 export const $ = id => document.getElementById(id);
 export const isMobile = matchMedia('(pointer:coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
 

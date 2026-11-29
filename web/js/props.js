@@ -1,4 +1,5 @@
 // Rocks, cliff boulders, driftwood, the rope-lined ravine path and the cairn-marked mountain trails.
+import * as THREE from './three.js';
 import {rnd,hash} from './util.js';
 import {LAKE,SEA,GULLY,MTRAILS,SUMMITS,coastEdge,heightAt,pathDist} from './world.js';
 import {scene} from './renderer.js';
