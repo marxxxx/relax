@@ -39,16 +39,19 @@ function spot(x,z,y0){
   return null;}
 
 // ---------- gaze helpers: centre dot, target ring, fade sphere, text label ----------
+// comfort: the dot sits at the depth you look at (a fixed 1 m dot over far scenery means double vision / refocusing),
+// the label stands in the world and only follows the head after a bigger turn (head-locked text is tiring)
 const mk=(geo,col,o,parent)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:o,depthTest:false,depthWrite:false,fog:false,toneMapped:false}));
   m.renderOrder=990;m.frustumCulled=false;m.visible=false;parent.add(m);return m;};
-const dot=mk(new THREE.CircleGeometry(.007,12),0xffffff,.75,camera);dot.position.z=-1;
+const dot=mk(new THREE.CircleGeometry(.007,12),0xffffff,.75,camera);dot.position.z=-1;let dotD=1;   // radius .007 at 1 m, scaled with the distance
 const ring=mk(new THREE.RingGeometry(.17,.25,32).rotateX(-Math.PI/2),0xffffff,.85,scene);
 const veil=mk(new THREE.SphereGeometry(.25,16,8),0x000000,0,camera);veil.material.side=THREE.BackSide;veil.renderOrder=1000;
 const lc=document.createElement('canvas');lc.width=1024;lc.height=256;const lx=lc.getContext('2d');
 const ltex=new THREE.CanvasTexture(lc);ltex.encoding=THREE.sRGBEncoding;
-const label=mk(new THREE.PlaneGeometry(1.6,.4),0xffffff,1,camera);label.material.map=ltex;label.position.set(0,-.45,-2.2);
-let lText=null,msgT=0;
-function say(t,dur){msgT=dur;if(t===lText)return;lText=t;
+const label=mk(new THREE.PlaneGeometry(1.6,.4),0xffffff,1,scene);label.material.map=ltex;
+export const HUD={dot,ring,label};
+let lText=null,msgT=0,lYaw=0,lFollow=false,lSnap=true;
+function say(t,dur){if(msgT<=0)lSnap=true;msgT=dur;if(t===lText)return;lText=t;
   const L=t.split('\n');lx.clearRect(0,0,1024,256);lx.font='600 46px Karla, system-ui, sans-serif';
   const w=Math.min(1016,Math.max(...L.map(s=>lx.measureText(s).width))+72),h=L.length*62+40,y0=(256-h)/2;
   lx.fillStyle='rgba(16,20,19,.7)';lx.beginPath();lx.roundRect?lx.roundRect(512-w/2,y0,w,h,32):lx.rect(512-w/2,y0,w,h);lx.fill();
@@ -116,7 +119,11 @@ export function updateXR(dt){
   if(aim){ring.position.set(hit.x,hit.y+.04,hit.z);ring.scale.setScalar(1+eye.distanceTo(hit)*.04);
     ring.material.color.setHex(aim===1?0xffffff:0xff6a55);ring.material.opacity=aim===1?.85:.5;}
   veil.visible=fade>0;veil.material.opacity=fade;
+  dotD+=((aim?eye.distanceTo(hit):8)-dotD)*Math.min(1,dt*10);dot.position.z=-dotD;dot.scale.setScalar(dotD);
   msgT-=dt;label.visible=msgT>0;dot.visible=true;
+  if(label.visible){const hy=ryaw+headYaw(),dy=Math.atan2(Math.sin(hy-lYaw),Math.cos(hy-lYaw));camera.getWorldPosition(eye);
+    if(lSnap){lSnap=false;lYaw=hy;}else{if(Math.abs(dy)>.45)lFollow=true;if(lFollow){lYaw+=dy*Math.min(1,dt*3);if(Math.abs(dy)<.05)lFollow=false;}}
+    label.position.set(eye.x-Math.sin(lYaw)*2.2,eye.y-.45,eye.z-Math.cos(lYaw)*2.2);label.lookAt(eye.x,eye.y-.45,eye.z);}
   adapt(dt);
 }
 
