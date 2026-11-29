@@ -52,7 +52,7 @@ const fill=new THREE.Mesh(new THREE.RingGeometry(.17,.25,48).rotateX(-Math.PI/2)
   vertexShader:'varying vec2 vP;void main(){vP=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
   fragmentShader:'uniform float uP;uniform vec3 uCol;varying vec2 vP;void main(){if(fract(atan(vP.x,-vP.y)/6.2832+1.0)>uP)discard;gl_FragColor=vec4(uCol,.95);}',
   transparent:true,depthTest:false,depthWrite:false,fog:false,toneMapped:false}));
-fill.renderOrder=991;fill.frustumCulled=false;fill.visible=false;scene.add(fill);const dw=mkDwell();
+fill.renderOrder=991;fill.frustumCulled=false;fill.visible=false;scene.add(fill);const dw=mkDwell();let px=0,pz=0;
 const veil=mk(new THREE.SphereGeometry(.25,16,8),0x000000,0,camera);veil.material.side=THREE.BackSide;veil.renderOrder=1000;
 const lc=document.createElement('canvas');lc.width=1024;lc.height=256;const lx=lc.getContext('2d');
 const ltex=new THREE.CanvasTexture(lc);ltex.colorSpace=THREE.SRGBColorSpace;
@@ -128,7 +128,10 @@ export function updateXR(dt){
   player.yaw=ryaw+headYaw();   // keyboard walking (Bluetooth) follows the gaze
   if(fd)camera.getWorldDirection(dir);   // no gaze() during the fade, but the disarmed dwell still tracks the head
   aim=fd?0:gaze();
-  if(dwell(dw,aim===1,dir,dt))go([hit.x,hit.z,hit.y]);
+  // no dwell while walking (keyboard) or reading the label (2.2 m ahead, .45 m down ≈ pitch -.2): neither is an intent to jump
+  const mv=Math.abs(player.x-px)+Math.abs(player.z-pz)>1e-4,ly=player.yaw-lYaw;px=player.x;pz=player.z;
+  const onL=label.visible&&Math.abs(Math.atan2(Math.sin(ly),Math.cos(ly)))<.4&&Math.abs(Math.asin(dir.y)+.2)<.13;
+  if(dwell(dw,aim===1&&!mv&&!onL,dir,dt))go([hit.x,hit.z,hit.y]);
   ring.visible=aim>0;fill.visible=aim===1&&dw.p>0;
   if(aim){ring.position.set(hit.x,hit.y+.04,hit.z);ring.scale.setScalar(1+eye.distanceTo(hit)*.04);
     ring.material.color.setHex(aim===1?0xffffff:0xff6a55);ring.material.opacity=aim===1?(fill.visible?.35:.85):.5;}
