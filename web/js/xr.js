@@ -1,6 +1,6 @@
 // VR mode (WebXR) for phone-in-headset viewers (Cardboard): head rotation only, one button (tap).
 // Look at the ground + tap = jump there; look ahead / up + tap = next viewpoint. No post pass in VR (post.js useBuiltIn).
-import {$,clamp} from './util.js';
+import {$,clamp,isMobile} from './util.js';
 import {renderer,scene,camera,rig} from './renderer.js';
 import {useBuiltIn} from './post.js';
 import {player,setMode} from './controls.js';
@@ -113,7 +113,10 @@ btn.addEventListener('click',()=>{
   if(session){session.end();return;}
   if(!soundIsOn())$('soundBtn').click();   // no way to switch sound on inside the headset
   navigator.xr.requestSession('immersive-vr').then(s=>{session=s;s.addEventListener('select',onSelect);
-    renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local');return renderer.xr.setSession(s);})
+    renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local');renderer.xr.setFramebufferScaleFactor(isMobile?.85:1);
+    // the canvas has no MSAA (FXAA in the post pass does the AA) and three copies that into the XR layer: ask the layer for MSAA
+    const gl=renderer.getContext(),ga=gl.getContextAttributes;gl.getContextAttributes=()=>Object.assign(ga.call(gl),{antialias:true});
+    return renderer.xr.setSession(s).finally(()=>{delete gl.getContextAttributes;});})
   .catch(e=>{console.warn('VR:',e);session=null;renderer.xr.enabled=false;
     const h=$('hint');h.textContent='VR konnte nicht gestartet werden.';h.classList.remove('gone');setTimeout(()=>h.classList.add('gone'),4000);});
 });
