@@ -70,5 +70,5 @@ setTimeout(()=>$('loader').classList.add('gone'),250);
 
 let lastT=performance.now();
 function frame(now){PO.adaptRes(now-lastT);tick(clamp((now-lastT)/1000,0,.05));lastT=now;}
-window.__lichtung={player,setMode,animals,state,camera,vrTap:XR.onSelect,save:SA,res:PO.RES};
+window.__lichtung={player,setMode,animals,state,camera,vrTap:XR.onSelect,vq:XR.VQ,vrStats:false,save:SA,res:PO.RES};
 renderer.setAnimationLoop(frame);   // not window rAF: that stops while a VR session is presenting

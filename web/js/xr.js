@@ -2,6 +2,8 @@
 // Look at the ground + tap = jump there; look ahead / up + tap = next viewpoint. No post pass in VR (post.js useBuiltIn).
 import {$,clamp,isMobile} from './util.js';
 import {renderer,scene,camera,rig} from './renderer.js';
+import {skyU} from './sky.js';
+import {grassMat} from './grass.js';
 import {useBuiltIn} from './post.js';
 import {player,setMode} from './controls.js';
 import {blocked,floorAt} from './collision.js';
@@ -79,6 +81,30 @@ export function onSelect(){if(fd)return;   // also the debug handle's vrTap()
   if(aim===1)go([hit.x,hit.z,hit.y]);
   else if(aim===0)nextView();}
 
+// ---------- adaptive quality: phone GPUs drop frames in dense spots, and in a headset every dropped frame is felt ----------
+// levels: 0 full · 1 sun shadow map every 2nd frame · 2 + grass beyond GR m hidden, sky clouds 3 octaves · 3 shadow maps every 6th frame
+// (never shadowMap.enabled: toggling it recompiles every material). A frame is slow at >1.5x the best interval seen (the refresh rate).
+const SHI=[1,2,2,6],GR=25;let grass=null,shN=0,gT=0;
+function cullGrass(on){if(!grass){grass=[];scene.traverse(o=>{if(o.isInstancedMesh&&o.material===grassMat)grass.push(o);});}
+  for(const m of grass){const b=m.geometry.boundingSphere;m.visible=!on||Math.hypot(b.center.x-player.x,b.center.z-player.z)-b.radius<GR;}}
+export const VQ={level:0,fps:0,set(l){l=clamp(l|0,0,3);VQ.level=l;shN=0;
+  renderer.shadowMap.autoUpdate=!(state.xr&&l>0);skyU.uOct.value=l>=2?3:5;cullGrass(l>=2);}};
+let lastF=0,best=1e9,hold=2,win=0,nF=0,nSlow=0,slowW=0,cleanW=0,downT=0,blockL=-1,blockT=0;
+function adapt(dt){const now=performance.now(),ms=now-lastF;lastF=now;
+  if(VQ.level>0&&++shN>=SHI[VQ.level]){shN=0;renderer.shadowMap.needsUpdate=true;}
+  if(VQ.level>=2&&(gT+=dt)>.5){gT=0;cullGrass(true);}
+  if(ms>250||fd){hold=Math.max(hold,.5);return;}   // hitch or teleport fade: not a measure of the steady load
+  best=Math.min(best,Math.max(ms,8));if((hold-=ms/1000)>0)return;
+  win+=ms;nF++;if(ms>best*1.5)nSlow++;
+  if(win<1000)return;
+  const s=win/1000;VQ.fps=Math.round(nF/s);downT-=s;blockT-=s;
+  if(nSlow>=3){cleanW=0;if(++slowW>=2&&VQ.level<3){slowW=0;
+      if(downT>0){blockL=VQ.level;blockT=30;}   // just stepped down to this level and it is slow again: stay above it for a while
+      VQ.set(VQ.level+1);hold=1.5;}}
+  else{slowW=0;if(nSlow<=1&&++cleanW>=8&&VQ.level>0&&!(blockT>0&&VQ.level-1<=blockL)){cleanW=0;downT=5;VQ.set(VQ.level-1);hold=1.5;}}
+  if(window.__lichtung?.vrStats&&(msgT<=0||lText.startsWith('fps')))say('fps '+VQ.fps+' · Stufe '+VQ.level,1.2);
+  win=nF=nSlow=0;}
+
 // ---------- per frame (after updateCamera: the rig follows the player) ----------
 export function updateXR(dt){
   if(!state.xr)return;
@@ -91,6 +117,7 @@ export function updateXR(dt){
     ring.material.color.setHex(aim===1?0xffffff:0xff6a55);ring.material.opacity=aim===1?.85:.5;}
   veil.visible=fade>0;veil.material.opacity=fade;
   msgT-=dt;label.visible=msgT>0;dot.visible=true;
+  adapt(dt);
 }
 
 // ---------- session ----------
@@ -99,10 +126,11 @@ function enter(){
   ryaw=player.yaw;rig.add(camera);camera.position.set(0,0,0);camera.rotation.set(0,0,0);
   state.xr=true;useBuiltIn(true);renderer.compile(scene,camera);   // all programs now, not as hitches in the headset
   fade=1;fd=-1;say('Boden anschauen + tippen: dorthin springen\nGeradeaus schauen + tippen: nächster Ort',8);
+  lastF=performance.now();best=1e9;hold=2;win=nF=nSlow=slowW=cleanW=0;downT=blockT=0;blockL=-1;VQ.set(0);
   btn.textContent='VR beenden';}
 function leave(){
   player.yaw=ryaw+headYaw();player.pitch=0;rig.remove(camera);
-  state.xr=false;session=null;useBuiltIn(false);renderer.xr.enabled=false;
+  state.xr=false;session=null;useBuiltIn(false);renderer.xr.enabled=false;VQ.set(0);
   for(const m of [dot,ring,veil,label])m.visible=false;fade=fd=0;pend=null;
   btn.textContent='VR';dispatchEvent(new Event('resize'));}
 renderer.xr.addEventListener('sessionstart',enter);
