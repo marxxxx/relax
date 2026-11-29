@@ -1,0 +1,16 @@
+# Opt-in overlay: headless Chromium renders WebGL on the host GPU instead of
+# SwiftShader (CPU). ./adw.sh and .\adw.ps1 add it when .adw/.env sets AGENT_GPU=1 and the host
+# has /dev/dri (Linux; Docker Desktop on Windows/macOS passes no GPU to Linux containers).
+# See .adw/README.md, section 7.
+#
+# SECURITY: the agent gets direct access to the host's GPU kernel driver.
+services:
+  ai-dev-workflow:
+    # Local tag; must differ from the base image, or the build would overwrite its tag.
+    image: relax-ai-gpu
+    build:
+      context: ./.adw/gpu
+      args:
+        BASE_IMAGE: ${AGENT_IMAGE:-marxx/ai-dev-workflow:node-latest}
+    devices:
+      - /dev/dri:/dev/dri

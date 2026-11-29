@@ -13,6 +13,7 @@ There is no build step, package manager, linter or test suite. Everything that s
 - Run locally: serve `web/` over HTTP (ES modules don't load from `file://`), e.g. `python3 -m http.server -d web 8000`, then open http://localhost:8000.
 - Three.js **r128** is loaded as a global `THREE` from cdnjs in `web/index.html` — modules use `THREE.*` without importing it. Stick to the r128 API (e.g. `outputEncoding`/`sRGBEncoding`, not `outputColorSpace`).
 - Debug handle: `window.__lichtung` exposes `{player, setMode, animals, state, camera, vrTap, save, res}` in the console (`vrTap()` = the VR select/tap, `save.writeSave()` = save now, `res` = adaptive resolution: `res.auto=false; res.set(res.max)` pins full resolution).
+- Headless browser in the agent container: relax renders with WebGL (not WebGPU). Check the renderer before judging speed: `gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)` on a page from `localhost`. `SwiftShader` means CPU rendering: fps, frame times and `res` say nothing about real performance then; report "not measurable here" instead of a performance problem. The host GPU is opt-in (`AGENT_GPU=1`, `.adw/README.md` section 7).
 
 ## Deployment
 

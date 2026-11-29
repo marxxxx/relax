@@ -45,11 +45,29 @@ if ($env:AGENT_DIND -eq '1') {
   if ($env:AGENT_CA_DIR) { $composeArgs += @('-f', (Join-Path $root '.adw/compose.dind-certs.yml')) }
 }
 
+# Opt-in host GPU for headless Chromium (AGENT_GPU=1), Linux hosts only: see .adw/README.md.
+$gpu = $false
+if ($env:AGENT_GPU -eq '1') {
+  if (Test-Path -LiteralPath '/dev/dri') {
+    $gpu = $true
+    $composeArgs += @('-f', (Join-Path $root '.adw/compose.gpu.yml'))
+  } else {
+    Write-Warning 'adw.ps1: AGENT_GPU=1, but this host has no /dev/dri; starting without the GPU.'
+  }
+}
+
 # Newest build of the configured image (AGENT_IMAGE or the default); offline, the local one starts.
+# The GPU image is rebuilt on the newest base image instead, from the cache when it is unchanged.
 # 'Continue': Windows PowerShell 5.1 turns compose's progress on stderr into errors when redirected.
 $ErrorActionPreference = 'Continue'
-& docker @($composeArgs + @('pull', 'ai-dev-workflow'))
-if ($LASTEXITCODE -ne 0) { Write-Warning 'adw.ps1: could not pull the image; starting the local one.' }
+if ($gpu) {
+  & docker @($composeArgs + @('build', '--pull', 'ai-dev-workflow'))
+  if ($LASTEXITCODE -ne 0) { & docker @($composeArgs + @('build', 'ai-dev-workflow')) }
+  if ($LASTEXITCODE -ne 0) { Write-Warning 'adw.ps1: could not build the image; starting the local one.' }
+} else {
+  & docker @($composeArgs + @('pull', 'ai-dev-workflow'))
+  if ($LASTEXITCODE -ne 0) { Write-Warning 'adw.ps1: could not pull the image; starting the local one.' }
+}
 $ErrorActionPreference = 'Stop'
 
 & docker @($composeArgs + @('run', '--rm', 'ai-dev-workflow') + $args)
