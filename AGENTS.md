@@ -12,7 +12,7 @@ There is no build step, package manager, linter or test suite. Everything that s
 
 - Run locally: serve `web/` over HTTP (ES modules don't load from `file://`), e.g. `python3 -m http.server -d web 8000`, then open http://localhost:8000.
 - Three.js **r128** is loaded as a global `THREE` from cdnjs in `web/index.html` — modules use `THREE.*` without importing it. Stick to the r128 API (e.g. `outputEncoding`/`sRGBEncoding`, not `outputColorSpace`).
-- Debug handle: `window.__lichtung` exposes `{player, setMode, animals, state, camera, vrTap, save}` in the console (`vrTap()` = the VR select/tap, `save.writeSave()` = save now).
+- Debug handle: `window.__lichtung` exposes `{player, setMode, animals, state, camera, vrTap, save, res}` in the console (`vrTap()` = the VR select/tap, `save.writeSave()` = save now, `res` = adaptive resolution: `res.auto=false; res.set(res.max)` pins full resolution).
 
 ## Deployment
 
@@ -30,6 +30,7 @@ There is no build step, package manager, linter or test suite. Everything that s
 - **VR** (`xr.js`, WebXR `immersive-vr`, aimed at phone-in-headset/Cardboard: 3DoF, one button): while presenting, `state.xr` is true, the camera sits in `rig` (`renderer.js`) which follows `player` at eye height, and the headset sets the camera's local pose — so read the camera's *world* position (`getWorldPosition`), not `camera.position`. No post pass in VR: `useBuiltIn(true)` (`post.js`) switches to the WebGL1 look (ACES tone mapping + `fogX`). Custom `ShaderMaterial`s with `fog:true` need `THREE.UniformsLib.fog` in their uniforms. Input: gaze at the ground + tap = teleport, otherwise tap = next viewpoint (`VIEWS`).
 - **Save/resume** (`save.js`, loaded last, no `rnd()`): writes `{player, weather, time, savedAt}` to `localStorage['savegame']` every second (`updateSave` in `tick`) and on `pagehide`/`beforeunload`/tab hidden; restores it at import (view via `viewState`/`setView` in `controls.js`: walking spot or orbit target, x/z = ground plane; weather = the selected preset key of `W`, set without blending; in-game hour plus a real timestamp). "Neu beginnen" clears it and reloads.
 - **Mobile**: `isMobile` (`util.js`) reduces pixel ratio, shadows and instance counts throughout; keep that in mind when adding geometry or lights.
+- **Performance**: An r128 `InstancedMesh` is never frustum-culled (its constructor sets `frustumCulled=false`, its bounds would be the geometry's sphere at the origin), so spread-out instances were drawn whole into the camera and every shadow pass. Add big instanced sets via `scene.add(...chunkInstances(mesh, cellSize))` (`util.js`): per-cell meshes sharing the vertex buffers, with real bounds (no `frustumCulled=false`). The point-light shadow cubes (campfire, hearth; 6 passes each) re-render only every 4th frame (`environment.js`, `shadow.autoUpdate=false` + `needsUpdate`). `post.js` `adaptRes` lowers the pixel ratio while frames are slow (not in VR). On WebGL2 the canvas has no MSAA (FXAA in the post pass does the AA).
 
 ## Code style
 

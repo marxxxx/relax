@@ -3,7 +3,10 @@ import {$,isMobile} from './util.js';
 // ---------- renderer / scene ----------
 export const canvas=$('scene');
 export let renderer;
-try{renderer=new THREE.WebGLRenderer({canvas,antialias:!isMobile||devicePixelRatio<2,powerPreference:'high-performance'});}
+// WebGL2 renders through the post pass (FXAA) into the canvas, so its MSAA would only cost bandwidth: ask for a WebGL2 context without it
+// (same attributes three would request); WebGL1 falls back to three's own context with MSAA
+const gl2=canvas.getContext('webgl2',{alpha:false,depth:true,stencil:false,antialias:false,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:'high-performance',xrCompatible:true});
+try{renderer=new THREE.WebGLRenderer(gl2?{canvas,context:gl2}:{canvas,antialias:!isMobile||devicePixelRatio<2,powerPreference:'high-performance'});}
 catch(e){ $('loader').innerHTML='<p>Dein Browser kann hier kein WebGL starten. Versuche Chrome, Safari oder Firefox in aktueller Version.</p>'; throw e; }
 renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.5:2));
 renderer.setSize(innerWidth,innerHeight);

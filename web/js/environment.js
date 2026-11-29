@@ -17,6 +17,9 @@ const sunDir=new THREE.Vector3();
 const c=new THREE.Color(),c2=new THREE.Color(),P=new THREE.Vector3(),c2v=new THREE.Vector3(),fwd=new THREE.Vector3();
 // values derived each frame that other modules' updates read
 const env={top,hor,sunCol,sunDir};
+// point-light shadow cubes cost 6 scene passes each: re-render them at a quarter of the frame rate, staggered (only animals and the door move in them)
+fireLight.shadow.autoUpdate=hearthLight.shadow.autoUpdate=false;fireLight.shadow.needsUpdate=hearthLight.shadow.needsUpdate=true;
+let shF=0;
 
 export function updateEnvironment(dt){
   // sun
@@ -79,6 +82,7 @@ export function updateEnvironment(dt){
   const fireScale=1-cur.rain*.55;
   fireLight.intensity=(1.3+night*1.6)*fireScale*(.82+.18*Math.sin(state.T*13)*Math.sin(state.T*7.3+1)+.06*Math.random());
 
+  shF=(shF+1)&3;if(shF===0)fireLight.shadow.needsUpdate=true;else if(shF===2)hearthLight.shadow.needsUpdate=true;
   hearthLight.intensity=(.9+night*.4)*(.8+.2*Math.sin(state.T*11+2)*Math.sin(state.T*6.1)+.06*Math.random());
   lanternLight.intensity=.25+glow*.6;
   candleLight.intensity=(.35+glow*.5)*(.85+.15*Math.sin(state.T*13)*Math.sin(state.T*7.3));
