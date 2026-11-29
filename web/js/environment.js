@@ -1,6 +1,8 @@
 // Per-frame lighting: sun and moon, sky colours, fog and colour grade, window glow and fire light.
 import {lerp,smooth} from './util.js';
-import {renderer,camera,POST,fogX,BI} from './renderer.js';
+import {renderer,scene,camera,POST,fogX,BI} from './renderer.js';
+import {canvasTex} from './textures.js';
+import {FIRE} from './world.js';
 import {WU} from './materials.js';
 import {skyU,sky,skyAt,greyify} from './sky.js';
 import {hemi,sun} from './lights.js';
@@ -20,6 +22,12 @@ const env={top,hor,sunCol,sunDir};
 // point-light shadow cubes cost 6 scene passes each: re-render them at a quarter of the frame rate, staggered (only animals and the door move in them)
 fireLight.shadow.autoUpdate=hearthLight.shadow.autoUpdate=false;fireLight.shadow.needsUpdate=hearthLight.shadow.needsUpdate=true;
 let shF=0;
+// glow around sun/moon and the campfire: a stand-in for bloom on the built-in path (VR, WebGL1); depth-tested, so trees and hills cut it
+const gTex=canvasTex(128,128,(g,w)=>{const gr=g.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.12,'rgba(255,255,255,.5)');
+  gr.addColorStop(.4,'rgba(255,255,255,.12)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,w,w);});
+const glowS=s=>{const m=new THREE.Sprite(new THREE.SpriteMaterial({map:gTex,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,transparent:true}));
+  m.scale.setScalar(s);m.visible=false;m.frustumCulled=false;scene.add(m);return m;};
+export const GLOW={sun:glowS(300),fire:glowS(4.5)};GLOW.fire.position.set(FIRE.x,.9,FIRE.z);
 
 export function updateEnvironment(dt){
   // sun
@@ -85,6 +93,10 @@ export function updateEnvironment(dt){
   const glow=Math.max(night,cl*.35,(1-day)*.6);
   glowMat.opacity=glow*.55;winLight.intensity=glow*1.4;
   const fireScale=1-cur.rain*.55;
+  const bi=!POST||state.xr;GLOW.sun.visible=GLOW.fire.visible=bi;
+  if(bi){camera.getWorldPosition(c2v);GLOW.sun.position.copy(c2v).addScaledVector(ld,1200);
+    GLOW.sun.material.color.copy(useSun?sunCol:c.setRGB(.62,.7,1)).multiplyScalar(useSun?.55*day*(1-cl*.85):.18*night*(1-cl*.9));
+    GLOW.fire.material.color.setRGB(1,.45,.15).multiplyScalar(fireScale*(.25+night*.45)*(1-state.indoor*.6));}
   fireLight.intensity=(1.3+night*1.6)*fireScale*(.82+.18*Math.sin(state.T*13)*Math.sin(state.T*7.3+1)+.06*Math.random());
 
   shF=(shF+1)&3;if(shF===0)fireLight.shadow.needsUpdate=true;else if(shF===2)hearthLight.shadow.needsUpdate=true;
