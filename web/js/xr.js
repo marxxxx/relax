@@ -86,21 +86,24 @@ export function onSelect(){if(fd)return;   // also the debug handle's vrTap()
 
 // ---------- adaptive quality: phone GPUs drop frames in dense spots, and in a headset every dropped frame is felt ----------
 // levels: 0 full · 1 sun shadow map every 2nd frame · 2 + grass beyond GR m hidden, sky clouds 3 octaves · 3 shadow maps every 6th frame
-// (never shadowMap.enabled: toggling it recompiles every material). A frame is slow at >1.5x the best interval seen (the refresh rate).
+// (never shadowMap.enabled: toggling it recompiles every material). Intervals come from the frame timestamps (vsync-aligned in XR); a frame
+// is slow at >1.5x the refresh period, estimated as the median of recent intervals snapped to a display rate (robust to stray short ones).
 const SHI=[1,2,2,6],GR=25;let grass=null,shN=0,gT=0;
 function cullGrass(on){if(!grass){grass=[];scene.traverse(o=>{if(o.isInstancedMesh&&o.material===grassMat)grass.push(o);});}
   for(const m of grass){const b=m.geometry.boundingSphere;m.visible=!on||Math.hypot(b.center.x-player.x,b.center.z-player.z)-b.radius<GR;}}
 export const VQ={level:0,fps:0,set(l){l=clamp(l|0,0,3);VQ.level=l;shN=0;
   renderer.shadowMap.autoUpdate=!(state.xr&&l>0);skyU.uOct.value=l>=2?3:5;cullGrass(l>=2);}};
-let lastF=0,best=1e9,hold=2,win=0,nF=0,nSlow=0,slowW=0,cleanW=0,downT=0,blockL=-1,blockT=0;
-function adapt(dt){const now=performance.now(),ms=now-lastF;lastF=now;
+let fT=0,lastF=0,per=1000/60,hold=2,win=0,nF=0,nSlow=0,slowW=0,cleanW=0,downT=0,blockL=-1,blockT=0;const ivs=[],RATES=[120,90,72,60].map(r=>1000/r);
+export const frameAt=t=>{fT=t;};   // main.js: the animation loop's timestamp
+function period(){const a=ivs.slice().sort((x,y)=>x-y),m=a[a.length>>1];return m>=RATES[3]?RATES[3]:RATES.reduce((b,r)=>Math.abs(r-m)<Math.abs(b-m)?r:b);}
+function adapt(dt){const now=fT||performance.now(),ms=now-lastF;lastF=now;
   if(VQ.level>0&&++shN>=SHI[VQ.level]){shN=0;renderer.shadowMap.needsUpdate=true;}
   if(VQ.level>=2&&(gT+=dt)>.5){gT=0;cullGrass(true);}
   if(ms>250||fd){hold=Math.max(hold,.5);return;}   // hitch or teleport fade: not a measure of the steady load
-  best=Math.min(best,Math.max(ms,8));if((hold-=ms/1000)>0)return;
-  win+=ms;nF++;if(ms>best*1.5)nSlow++;
+  if(ms>1){ivs.push(ms);if(ivs.length>90)ivs.shift();}if((hold-=ms/1000)>0)return;
+  win+=ms;nF++;if(ms>per*1.5)nSlow++;
   if(win<1000)return;
-  const s=win/1000;VQ.fps=Math.round(nF/s);downT-=s;blockT-=s;
+  const s=win/1000;VQ.fps=Math.round(nF/s);downT-=s;blockT-=s;per=period();
   if(nSlow>=3){cleanW=0;if(++slowW>=2&&VQ.level<3){slowW=0;
       if(downT>0){blockL=VQ.level;blockT=30;}   // just stepped down to this level and it is slow again: stay above it for a while
       VQ.set(VQ.level+1);hold=1.5;}}
@@ -133,7 +136,7 @@ function enter(){
   ryaw=player.yaw;rig.add(camera);camera.position.set(0,0,0);camera.rotation.set(0,0,0);
   state.xr=true;useBuiltIn(true);renderer.compile(scene,camera);   // all programs now, not as hitches in the headset
   fade=1;fd=-1;say('Boden anschauen + tippen: dorthin springen\nGeradeaus schauen + tippen: nächster Ort',8);
-  lastF=performance.now();best=1e9;hold=2;win=nF=nSlow=slowW=cleanW=0;downT=blockT=0;blockL=-1;VQ.set(0);
+  lastF=fT||performance.now();ivs.length=0;per=1000/60;hold=2;win=nF=nSlow=slowW=cleanW=0;downT=blockT=0;blockL=-1;VQ.set(0);
   btn.textContent='VR beenden';}
 function leave(){
   player.yaw=ryaw+headYaw();player.pitch=0;rig.remove(camera);

@@ -25,20 +25,24 @@ scene.fog=POST?null:fogX;
 // CustomToneMapping becomes ACES + the post pass's grade. Extra uniforms are shared by reference: plain {x,y,z(,w)} objects survive
 // three's cloneUniforms (only Vector/Color/… get cloned) and upload like vectors. environment.js writes them.
 // BI.fogH: start distance, height falloff, haze · fogSun/fogDir: sun-side fog tint · gradeA: shadow tint + saturation · gradeB: highlight tint + strength
-export const BI={fogH:{x:30,y:.026,z:.0006},fogSun:{x:0,y:0,z:0},fogDir:{x:0,y:1,z:0},gradeA:{x:1,y:1,z:1,w:1},gradeB:{x:1,y:1,z:1,w:0}};
-export const BIU={bFogH:{value:BI.fogH},bFogSun:{value:BI.fogSun},bFogDir:{value:BI.fogDir},bGradeA:{value:BI.gradeA},bGradeB:{value:BI.gradeB}};
+// camRot/camPos: the rendering camera's world rotation and position, set per render in scene.onBeforeRender (after the XR camera update) —
+// three's own viewMatrix/cameraPosition uploads skip points, lines, basic and lambert materials
+export const BI={fogH:{x:30,y:.026,z:.0006},fogSun:{x:0,y:0,z:0},fogDir:{x:0,y:1,z:0},gradeA:{x:1,y:1,z:1,w:1},gradeB:{x:1,y:1,z:1,w:0},camRot:new Float32Array([1,0,0,0,1,0,0,0,1]),camPos:{x:0,y:0,z:0}};
+export const BIU={bFogH:{value:BI.fogH},bFogSun:{value:BI.fogSun},bFogDir:{value:BI.fogDir},bCamRot:{value:BI.camRot},bCamPos:{value:BI.camPos},bGradeA:{value:BI.gradeA},bGradeB:{value:BI.gradeB}};
+const m3=new THREE.Matrix3(),v3=new THREE.Vector3();
+scene.onBeforeRender=(r,s,cam)=>{if(!s.fog)return;BI.camRot.set(m3.setFromMatrix4(cam.matrixWorld).elements);v3.setFromMatrixPosition(cam.matrixWorld);BI.camPos.x=v3.x;BI.camPos.y=v3.y;BI.camPos.z=v3.z;};
 {const SC=THREE.ShaderChunk;
-  SC.fog_pars_vertex='#ifdef USE_FOG\n varying float fogDepth;\n #ifdef FOG_EXP2\n  varying vec3 vFogRay;\n #endif\n#endif';
-  // ray from the camera in world space: transpose(mat3(viewMatrix))*mvPosition (GLSL ES 1.0 has no transpose)
-  SC.fog_vertex='#ifdef USE_FOG\n fogDepth=-mvPosition.z;\n #ifdef FOG_EXP2\n  vFogRay=vec3(dot(viewMatrix[0].xyz,mvPosition.xyz),dot(viewMatrix[1].xyz,mvPosition.xyz),dot(viewMatrix[2].xyz,mvPosition.xyz));\n #endif\n#endif';
+  SC.fog_pars_vertex='#ifdef USE_FOG\n varying float fogDepth;\n #ifdef FOG_EXP2\n  uniform mat3 bCamRot;varying vec3 vFogRay;\n #endif\n#endif';
+  // ray from the camera in world space (both eyes share the head's rotation; their few cm offset doesn't matter for fog)
+  SC.fog_vertex='#ifdef USE_FOG\n fogDepth=-mvPosition.z;\n #ifdef FOG_EXP2\n  vFogRay=bCamRot*mvPosition.xyz;\n #endif\n#endif';
   SC.fog_pars_fragment=`#ifdef USE_FOG
  uniform vec3 fogColor;varying float fogDepth;
  #ifdef FOG_EXP2
-  uniform float fogDensity;uniform vec3 bFogH,bFogSun,bFogDir;varying vec3 vFogRay;
+  uniform float fogDensity;uniform vec3 bFogH,bFogSun,bFogDir,bCamPos;varying vec3 vFogRay;
   float hFog(out vec3 fc){   // as post.js: density thinning with height, from a start distance, plus a little haze
     float d=length(vFogRay);vec3 rd=vFogRay/max(d,1e-4);d=max(d-bFogH.x,0.0);
     float ry=abs(rd.y)<1e-3?1e-3:rd.y,b=bFogH.y;
-    float f=1.0-exp(-fogDensity*exp(-max(cameraPosition.y,-5.0)*b)*(1.0-exp(-d*ry*b))/(ry*b));
+    float f=1.0-exp(-fogDensity*exp(-max(bCamPos.y,-5.0)*b)*(1.0-exp(-d*ry*b))/(ry*b));
     #ifdef FOG_SKY
      f*=0.92;
     #else
