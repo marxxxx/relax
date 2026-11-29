@@ -1,4 +1,4 @@
-import {isMobile,fbm,rnd} from './util.js';
+import {isMobile,fbm,rnd,chunkInstances} from './util.js';
 import {LAKE,SEA,coastEdge,heightAt,pathDist} from './world.js';
 import {scene} from './renderer.js';
 import {std,weatherize} from './materials.js';
@@ -42,9 +42,8 @@ spots.forEach((s,i)=>{P.set(s[0],s[1]-.2,s[2]);Q.setFromAxisAngle(UP,s[4]);S.set
   crowns.setMatrixAt(i,M);trunks.setMatrixAt(i,M);
   c.setHSL(.27+rnd()*.07,.35+rnd()*.2,.17+rnd()*.1);crowns.setColorAt(i,c);});
 spots.forEach(t=>CIRCLES.push([t[0],t[2],.35*t[3]]));   // all trees block, also on the lower mountain slopes
-crowns.frustumCulled=trunks.frustumCulled=false;
 // keep trees out of the point-light (fire) shadow maps: cheap and avoids 6x tree passes
 const noPointShadow=new THREE.MeshDistanceMaterial();noPointShadow.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <project_vertex>','gl_Position=vec4(2.0,2.0,2.0,1.0);');};
 crowns.customDistanceMaterial=trunks.customDistanceMaterial=noPointShadow;
 crowns.castShadow=trunks.castShadow=true;crowns.receiveShadow=true;
-scene.add(crowns,trunks);
+scene.add(...chunkInstances(crowns,48),...chunkInstances(trunks,48));

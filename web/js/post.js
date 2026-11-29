@@ -1,3 +1,4 @@
+import {isMobile} from './util.js';
 import {renderer,scene,camera,POST,fogX} from './renderer.js';
 import {state} from './state.js';
 
@@ -110,3 +111,24 @@ export function renderFrame(){
 
 // ---------- resize ----------
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(POST)PP.resize();});
+
+// ---------- adaptive resolution ----------
+// Fill rate (full-res float target + post passes) dominates on high-DPI screens and weak GPUs: while frames stay slow the pixel ratio
+// steps down (to half the start value, at least .75), with headroom it steps back up. A step up that makes it slow again blocks that
+// level for a while, so it doesn't pump. rAF times are vsync-capped, hence "fast" = at the refresh rate.
+const PRMAX=renderer.getPixelRatio(),PRMIN=Math.min(PRMAX,Math.max(PRMAX*.5,.75));
+export const RES={auto:true,pr:PRMAX,max:PRMAX,set:p=>{RES.pr=p;renderer.setPixelRatio(p);renderer.setSize(innerWidth,innerHeight);if(POST)PP.resize();}};
+let acc=0,cnt=0,wait=3,slow=0,good=0,lastUp=-1,block=0,blockT=0,lock=30;
+export function adaptRes(ms){   // ms: wall time since the previous frame
+  if(!RES.auto||state.xr||ms>250)return;   // VR sizes its own framebuffer; >250 ms: tab was hidden or a hitch
+  const s=ms/1000;if((wait-=s)>0)return;blockT-=s;if(blockT<=0)block=0;
+  acc+=ms;cnt++;if(acc<1000)return;
+  const avg=acc/cnt;acc=cnt=0;
+  if(avg>21){good=0;if(++slow<2||RES.pr<=PRMIN)return;slow=0;
+    if(lastUp>0){block=RES.pr;blockT=lock;lock=Math.min(lock*2,240);}   // the last step up was too much
+    lastUp=-1;RES.set(Math.max(PRMIN,+(RES.pr*.85).toFixed(3)));wait=1.5;}
+  else{slow=0;if(avg>17.5){good=0;return;}
+    if(lastUp>0&&--lastUp===0)lock=30;   // the step up held for a while
+    const up=Math.min(PRMAX,+(RES.pr/.85).toFixed(3));
+    if(++good>=6&&RES.pr<PRMAX&&!(block&&up>=block-1e-3)){good=0;lastUp=4;RES.set(up);wait=1.5;}}
+}

@@ -1,4 +1,4 @@
-import {isMobile,smooth,rnd,distSeg} from './util.js';
+import {isMobile,smooth,rnd,distSeg,chunkInstances} from './util.js';
 import {LAKE,FIRE,heightAt,pathDist} from './world.js';
 import {scene} from './renderer.js';
 import {weatherize} from './materials.js';
@@ -37,4 +37,4 @@ while(gi<GRASS){const a=rnd()*6.28,r=Math.sqrt(rnd())*38,x=Math.cos(a)*r,z=Math.
   c.setHSL(.2+rnd()*.08,.45+rnd()*.15,.3+rnd()*.12);
   if(rnd()<.015)c.setHSL(rnd()<.5?.13:.75,.7,.65); // little flowers
   grass.setColorAt(gi,c);gi++;}
-grass.receiveShadow=true;grass.frustumCulled=false;scene.add(grass);
+grass.receiveShadow=true;scene.add(...chunkInstances(grass,16));

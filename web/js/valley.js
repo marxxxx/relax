@@ -1,6 +1,6 @@
 // The far world beyond the mountains: yurt camp on the plain, river water, pass cairns, plain trees and grass.
 // Imported LAST in main.js, so the seeded rnd() layout of the rest of the world is unchanged.
-import {isMobile,rnd,hash,smooth,clamp} from './util.js';
+import {isMobile,rnd,hash,smooth,clamp,chunkInstances} from './util.js';
 import {SEA,coastEdge,RIVERS,FAR_TRAIL,riverDist,riverAt,riverNear,heightAt,pathDist} from './world.js';
 import {scene} from './renderer.js';
 import {std,weatherize,WU,WATER_NOISE,WATER_TAIL} from './materials.js';
@@ -51,7 +51,7 @@ const postMat=std(0x5a3d24),ropeMat=new THREE.LineBasicMaterial({color:0x8a7656}
   for(let i=0;i<NP;i++){const a=i/NP*6.283,x=CAMP.x+Math.cos(a)*FR,z=CAMP.z+Math.sin(a)*FR,y=heightAt(x,z);
     P.set(x,y+.67,z);M.compose(P,Q.identity(),S.set(1,1,1));posts.setMatrixAt(i,M);
     rope.push(new THREE.Vector3(x,y+.72,z),new THREE.Vector3(x,y+1.12,z));}
-  posts.castShadow=true;scene.add(posts);
+  posts.castShadow=true;scene.add(...chunkInstances(posts,60));
   scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(rope),ropeMat));
   for(let i=0;i<NP;i+=3){const a=i/NP*6.283;CIRCLES.push([CAMP.x+Math.cos(a)*FR,CAMP.z+Math.sin(a)*FR,.14]);}}
 
@@ -196,7 +196,7 @@ const riverMat=new THREE.ShaderMaterial({uniforms:riverU,fog:true,transparent:tr
     c.setHSL(.27+rnd()*.07,.35+rnd()*.2,.17+rnd()*.1);pc.setColorAt(n,c);
     CIRCLES.push([x,z,.35*s]);n++;}
   pc.count=pt.count=n;pc.castShadow=pt.castShadow=true;pc.receiveShadow=true;
-  pc.frustumCulled=pt.frustumCulled=false;scene.add(pc,pt);}
+  scene.add(...chunkInstances(pc,160),...chunkInstances(pt,160));}
 
 // ---------- plain grass ----------
 {const NG=isMobile?6000:14000;
@@ -213,7 +213,7 @@ const riverMat=new THREE.ShaderMaterial({uniforms:riverU,fog:true,transparent:tr
     c.setHSL(.2+rnd()*.08,.45+rnd()*.15,.3+rnd()*.12);
     if(rnd()<.02)c.setHSL(rnd()<.5?.13:.75,.7,.65);   // little flowers
     pg.setColorAt(gi,c);gi++;}
-  pg.count=gi;pg.receiveShadow=true;pg.frustumCulled=false;scene.add(pg);}
+  pg.count=gi;pg.receiveShadow=true;scene.add(...chunkInstances(pg,100));}
 // lusher grass around the camp and along the pass trail (the wide plain stays sparse steppe)
 {const NG2=isMobile?3500:12000;
   const pg2=new THREE.InstancedMesh(grassBlade,grassMat,NG2);
@@ -232,7 +232,7 @@ const riverMat=new THREE.ShaderMaterial({uniforms:riverU,fog:true,transparent:tr
     c.setHSL(.2+rnd()*.08,.45+rnd()*.15,.3+rnd()*.12);
     if(rnd()<.02)c.setHSL(rnd()<.5?.13:.75,.7,.65);
     pg2.setColorAt(gi,c);gi++;}
-  pg2.count=gi;pg2.receiveShadow=true;pg2.frustumCulled=false;scene.add(pg2);}
+  pg2.count=gi;pg2.receiveShadow=true;scene.add(...chunkInstances(pg2,60));}
 
 // ---------- river banks: boulders, pebbles along the waterline and on the gravel bars of inner bends, reed beds ----------
 // own random sequence, so the shared rnd() layout is untouched
@@ -264,7 +264,7 @@ function place(mesh,n,x,y,z,sx,sy,sz,ry,col){P.set(x,y,z);Q.setFromEuler(E.set(h
     c.setHSL(.08+hr()*.05,.05+hr()*.08,.42+hr()*.14);
     place(rk,n++,px,y+s*.12,pz,s*(.8+hr()*.5),s*(.5+hr()*.35),s*(.8+hr()*.4),hr()*6.3,c);
     if(s>.45&&y>wl-.3)CIRCLES.push([px,pz,s*.8]);}
-  rk.count=n;rk.castShadow=rk.receiveShadow=true;rk.frustumCulled=false;scene.add(rk);}
+  rk.count=n;rk.castShadow=rk.receiveShadow=true;scene.add(...chunkInstances(rk,60));}
 { // pebbles: along the waterline (also under the shallow water), gravel bars on the inner bends
   const NP=isMobile?1800:6000,pb=new THREE.InstancedMesh(rockGeo,bankRockMat,NP);let n=0,tries=0;
   while(n<NP&&tries<NP*4){tries++;const b=bankSpot();if(!b)continue;
@@ -276,7 +276,7 @@ function place(mesh,n,x,y,z,sx,sy,sz,ry,col){P.set(x,y,z);Q.setFromEuler(E.set(h
       const s=.05+Math.pow(hr(),2)*.17;
       c.setHSL(.07+hr()*.06,.06+hr()*.14,.34+hr()*.26);
       place(pb,n++,px,y+s*.1,pz,s*(1+hr()*.6),s*.45,s,hr()*6.3,c);}}
-  pb.count=n;pb.receiveShadow=true;pb.frustumCulled=false;scene.add(pb);}
+  pb.count=n;pb.receiveShadow=true;scene.add(...chunkInstances(pb,60));}
 { // reed beds in the slow water at the banks
   const NR=isMobile?3000:9000,rd=new THREE.InstancedMesh(grassBlade,grassMat,NR);let n=0,tries=0;
   while(n<NR&&tries<NR){tries++;const b=bankSpot();if(!b)continue;
@@ -289,7 +289,7 @@ function place(mesh,n,x,y,z,sx,sy,sz,ry,col){P.set(x,y,z);Q.setFromEuler(E.set(h
       const h=1.1+hr()*.9;
       if(hr()<.15)c.setHSL(.1+hr()*.03,.32,.36+hr()*.1);else c.setHSL(.16+hr()*.07,.28+hr()*.18,.27+hr()*.12);
       P.set(px,y-.05,pz);Q.setFromAxisAngle(UP,hr()*6.28);S.set(.4,h,.4);M.compose(P,Q,S);rd.setMatrixAt(n,M);rd.setColorAt(n,c);n++;}}
-  rd.count=n;rd.receiveShadow=true;rd.frustumCulled=false;scene.add(rd);}
+  rd.count=n;rd.receiveShadow=true;scene.add(...chunkInstances(rd,60));}
 
 // ---------- cairns mark the pass trail ----------
 const cairnMat=weatherize(std(0x8d877d,{flatShading:true}),'rock');
