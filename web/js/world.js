@@ -182,6 +182,17 @@ export function meshHeight(x,z){   // cells split along the (i,j+1)-(i+1,j) diag
   const gx=(x+TS/2)/GS,gz=(z+TS/2)/GS,i=Math.floor(gx),j=Math.floor(gz),fx=gx-i,fz=gz-j,hb=gh(i,j+1),hd=gh(i+1,j);
   if(fx+fz<=1){const ha=gh(i,j);return ha+(hd-ha)*fx+(hb-ha)*fz;}
   const hc=gh(i+1,j+1);return hc+(hb-hc)*(1-fx)+(hd-hc)*(1-fz);}
+// pieces placed on heightAt float where the mesh lies below it (edges, banks): sinkBy = how far a geometry under the matrix
+// elements e must go down so its lowest vertex meets the rendered ground, plus `embed` so it sits in it, not on a tip (0: touches)
+const UV=new WeakMap();
+export function sinkBy(geo,e,embed=0){let u=UV.get(geo);
+  if(!u){const p=geo.attributes.position,seen=new Set();u=[];
+    for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=x.toFixed(4)+','+y.toFixed(4)+','+z.toFixed(4);if(!seen.has(k)){seen.add(k);u.push(x,y,z);}}UV.set(geo,u);}
+  let m=1e9;
+  for(let i=0;i<u.length;i+=3){const x=u[i],y=u[i+1],z=u[i+2],c=e[1]*x+e[5]*y+e[9]*z+e[13]-meshHeight(e[0]*x+e[4]*y+e[8]*z+e[12],e[2]*x+e[6]*y+e[10]*z+e[14]);if(c<m)m=c;}
+  return m>0?m+embed:0;}
+// settle a stack of meshes (parent at the origin) by its first, lowest piece
+export function settle(ms,embed){ms[0].updateMatrix();const d=sinkBy(ms[0].geometry,ms[0].matrix.elements,embed);for(const m of ms)m.position.y-=d;}
 // rivers shape the ground around them: rounded bed, banks, a gently rising floodplain, then valley sides back to the land.
 // Each river lowers or raises; raising is suppressed near another river's channel, and lowering always wins (confluences).
 function riverShape(x,z,h){

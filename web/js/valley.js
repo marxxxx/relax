@@ -2,7 +2,7 @@
 // Imported LAST in main.js, so the seeded rnd() layout of the rest of the world is unchanged.
 import * as THREE from './three.js';
 import {isMobile,rnd,hash,smooth,clamp,chunkInstances} from './util.js';
-import {SEA,coastEdge,RIVERS,FAR_TRAIL,riverDist,riverAt,riverNear,heightAt,pathDist} from './world.js';
+import {SEA,coastEdge,RIVERS,FAR_TRAIL,riverDist,riverAt,riverNear,heightAt,pathDist,sinkBy,settle} from './world.js';
 import {scene} from './renderer.js';
 import {LI} from './lights.js';
 import {std,weatherize,WU,WATER_NOISE,WATER_TAIL} from './materials.js';
@@ -255,7 +255,8 @@ function bankSpot(){
   const slope=(a[2]-b[2])/Math.max(1,b[5]-a[5]);
   const turn=((b[0]-p[0])*(p[1]-a[1])-(b[1]-p[1])*(p[0]-a[0]))*side;             // >0: this bank is on the inside of the bend
   return [p[0],p[1],nx,nz,p[2],wd,slope,turn>0?1:0,p[4]];}
-function place(mesh,n,x,y,z,sx,sy,sz,ry,col){P.set(x,y,z);Q.setFromEuler(E.set(hr()*.5,ry,hr()*.5));S.set(sx,sy,sz);M.compose(P,Q,S);mesh.setMatrixAt(n,M);mesh.setColorAt(n,col);}
+function place(mesh,n,x,y,z,sx,sy,sz,ry,col){P.set(x,y,z);Q.setFromEuler(E.set(hr()*.5,ry,hr()*.5));S.set(sx,sy,sz);M.compose(P,Q,S);
+  M.elements[13]-=sinkBy(rockGeo,M.elements,sy*.1);mesh.setMatrixAt(n,M);mesh.setColorAt(n,col);}
 { // boulders: some on the banks, some in the stream where it runs fast
   const NB=isMobile?160:420,rk=new THREE.InstancedMesh(rockGeo,bankRockMat,NB);let n=0,tries=0;
   while(n<NB&&tries<NB*12){tries++;const b=bankSpot();if(!b)continue;
@@ -301,9 +302,9 @@ const cairnMat=weatherize(std(0x8d877d,{flatShading:true}),'rock');
     let nx=-(q[1]-p[1]),nz=q[0]-p[0];const nl=Math.hypot(nx,nz)||1;nx/=nl;nz/=nl;
     const side=((i/7)|0)%2?1:-1,x=p[0]+nx*2.6*side,z=p[1]+nz*2.6*side;
     const y=heightAt(x,z),n=2+(i%3===0?1:0),s=.32+hash(i,7)*.12;
-    for(let k=0;k<n;k++){const ss=s*(1-k*.26);
-      add(new THREE.DodecahedronGeometry(ss,0),cairnMat,x,y+.3*k+ss*.45,z,scene).rotation.set(k,k*1.7,k*.6);}
-    CIRCLES.push([x,z,.3]);}}
+    const st=[];for(let k=0;k<n;k++){const ss=s*(1-k*.26);
+      const m=add(new THREE.DodecahedronGeometry(ss,0),cairnMat,x,y+.3*k+ss*.45,z,scene);m.rotation.set(k,k*1.7,k*.6);st.push(m);}
+    settle(st,s*.1);CIRCLES.push([x,z,.3]);}}
 
 // ---------- per-frame: camp fire light flicker + river water colors (same palette logic as the sea) ----------
 const _v=new THREE.Vector3(),_c=new THREE.Color();
