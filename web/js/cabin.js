@@ -1,3 +1,4 @@
+import * as THREE from './three.js';
 import {scene} from './renderer.js';
 import {std,weatherize} from './materials.js';
 import {logTex} from './textures.js';
@@ -34,7 +35,7 @@ wallX(IZ,HZ,WH,UH+.2,[[-3.2,-2,4.3,5.3],[0,1.1,4.3,5.3]]);
 wallX(-HZ,-IZ,WH,UH+.2,[]);
 wallZ(-HX,-IX,WH,UH,[[-.5,.5,UF,5.4]]);wallZ(IX,HX,WH,UH,[]);
 // partitions: bedroom | hall | bathroom, doorways toward the front / the stair top
-wallZ(-1.46,-1.34,WH,UH,[[1.3,2.3,UF,5.4]],-IZ,IZ);wallZ(2.24,2.36,WH,UH,[[-1.3,-.3,UF,5.4]],-IZ,IZ);
+wallZ(-1.46,-1.34,UF,UH,[[1.3,2.3,UF,5.4]],-IZ,IZ);wallZ(2.24,2.36,UF,UH,[[-1.3,-.3,UF,5.4]],-IZ,IZ);   // from the slab top: a bottom face flush with the slab underside flickers
 add(new THREE.BoxGeometry(9.4,.35,6.9),std(0x6b6660),0,.12,0);
 // slab between the storeys, open above the stair
 const slabMat=std(0x7a5636),SB=UF-WH;

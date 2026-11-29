@@ -1,4 +1,5 @@
 // Camera control: orbit view (drag / pinch / wheel) and first-person walking (keys / joystick).
+import * as THREE from './three.js';
 import {$,clamp,lerp,smooth} from './util.js';
 import {canvas,camera} from './renderer.js';
 import {heightAt,SEA} from './world.js';

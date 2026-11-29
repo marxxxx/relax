@@ -8,12 +8,16 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Karla:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js","https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.core.js":"https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.core.min.js"}}</script>
+<link rel="modulepreload" href="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.module.min.js">
+<link rel="modulepreload" href="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.187.0/three.core.min.js">
 <link rel="modulepreload" href="js/animals.js">
 <link rel="modulepreload" href="js/audio.js">
 <link rel="modulepreload" href="js/cabin.js">
 <link rel="modulepreload" href="js/campfire.js">
 <link rel="modulepreload" href="js/collision.js">
 <link rel="modulepreload" href="js/controls.js">
+<link rel="modulepreload" href="js/dwell.js">
 <link rel="modulepreload" href="js/effects.js">
 <link rel="modulepreload" href="js/environment.js">
 <link rel="modulepreload" href="js/grass.js">
@@ -33,6 +37,7 @@
 <link rel="modulepreload" href="js/state.js">
 <link rel="modulepreload" href="js/terrain.js">
 <link rel="modulepreload" href="js/textures.js">
+<link rel="modulepreload" href="js/three.js">
 <link rel="modulepreload" href="js/trees.js">
 <link rel="modulepreload" href="js/ui.js">
 <link rel="modulepreload" href="js/upstairs.js">
@@ -111,7 +116,10 @@
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script type="module" src="js/main.js"></script>
+<script>   // no import maps (Safari < 16.4, three.js loads through one) or three.js unreachable: say so instead of hanging at 0 %
+function loadFail(t){if(loadFail.done)return;loadFail.done=1;document.getElementById('loader').innerHTML='<p>'+t+'</p>';}
+if(!(HTMLScriptElement.supports&&HTMLScriptElement.supports('importmap')))loadFail('Dein Browser ist für diese Seite zu alt. Versuche Chrome, Safari oder Firefox in aktueller Version.');
+</script>
+<script type="module" src="js/main.js" onerror="loadFail('Die Welt konnte nicht geladen werden. Prüfe die Verbindung und lade die Seite neu.')"></script>
 </body>
 </html>

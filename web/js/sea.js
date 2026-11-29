@@ -1,3 +1,4 @@
+import * as THREE from './three.js';
 import {smooth} from './util.js';
 import {SEA} from './world.js';
 import {scene} from './renderer.js';
@@ -6,11 +7,17 @@ import {state,cur} from './state.js';
 
 // ---------- sea ----------
 const seaU={uTime:WU.uTime,uWind:WU.uWind,uSunDir:{value:new THREE.Vector3()},uSunCol:{value:new THREE.Color()},uSkyTop:{value:new THREE.Color()},
-  uSkyHor:{value:new THREE.Color()},uDeep:{value:new THREE.Color()},uFoam:{value:new THREE.Color()},uRain:{value:0}};
-const sea=new THREE.Mesh(new THREE.PlaneGeometry(2600,4200,1,1).rotateX(-Math.PI/2),new THREE.ShaderMaterial({uniforms:seaU,fog:false,
-  vertexShader:`varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+  uSkyHor:{value:new THREE.Color()},uDeep:{value:new THREE.Color()},uFoam:{value:new THREE.Color()},uRain:{value:0},
+  ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)};   // fog (+grade) uniforms: built-in path (VR); post.js fogs it otherwise
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(2600,4200,1,1).rotateX(-Math.PI/2),new THREE.ShaderMaterial({uniforms:seaU,fog:true,
+  vertexShader:`varying vec3 vW;
+  #include <fog_pars_vertex>
+  void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;vec4 mvPosition=viewMatrix*w;gl_Position=projectionMatrix*mvPosition;
+  #include <fog_vertex>
+  }`,
   fragmentShader:`
   uniform float uTime,uWind,uRain;uniform vec3 uSunDir,uSunCol,uSkyTop,uSkyHor,uDeep,uFoam;varying vec3 vW;
+  #include <fog_pars_fragment>
   float coast(float z){return -62.0+6.0*sin(z*0.03)+4.0*sin(z*0.083+2.0);}
   float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
@@ -37,7 +44,8 @@ const sea=new THREE.Mesh(new THREE.PlaneGeometry(2600,4200,1,1).rotateX(-Math.PI
     col=mix(col,uDeep*1.6,smoothstep(-3.0,0.0,sh)*0.25);
     gl_FragColor=vec4(col,1.0);
     #include <tonemapping_fragment>
-    #include <encodings_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
   }`}));
 sea.position.set(-1340,SEA,0);sea.frustumCulled=false;scene.add(sea);
 

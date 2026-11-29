@@ -1,4 +1,5 @@
 // Particle effects: campfire and hearth flames, dust motes, chimney smoke, fireflies.
+import * as THREE from './three.js';
 import {isMobile,rnd} from './util.js';
 import {FIRE,heightAt} from './world.js';
 import {particles} from './particles.js';

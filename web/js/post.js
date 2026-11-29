@@ -1,10 +1,11 @@
+import * as THREE from './three.js';
 import {isMobile} from './util.js';
-import {renderer,scene,camera,POST,fogX} from './renderer.js';
+import {renderer,scene,camera,fogX} from './renderer.js';
 import {state} from './state.js';
 
 // ---------- post-processing: height fog, sun shafts, bloom, colour grade ----------
 export const PP={};
-if(POST){
+{
   const mkRT=(w,h,type,depth)=>{const rt=new THREE.WebGLRenderTarget(w,h,{type:type||THREE.HalfFloatType,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:!!depth});
     if(depth){rt.depthTexture=new THREE.DepthTexture(w,h);rt.depthTexture.type=THREE.UnsignedIntType;}return rt;};
   PP.cam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);PP.scene=new THREE.Scene();
@@ -86,12 +87,11 @@ if(POST){
   PP.resize();
   PP.pass=(mat,target)=>{PP.quad.material=mat;renderer.setRenderTarget(target);renderer.render(PP.scene,PP.cam);};
 }
-// VR has no post pass (single-camera screen-space effects don't work per eye): use the WebGL1 look — built-in ACES + FogExp2
-export function useBuiltIn(on){if(!POST)return;
-  renderer.toneMapping=on?THREE.ACESFilmicToneMapping:THREE.NoToneMapping;scene.fog=on?fogX:null;
-  scene.traverse(o=>{if(o.material)for(const m of [].concat(o.material))m.needsUpdate=true;});}   // r128 doesn't recompile on a tone-mapping change
+// VR has no post pass (single-camera screen-space effects don't work per eye): built-in look — ACES + grade, height fog (renderer.js)
+export function useBuiltIn(on){   // three recompiles the affected programs on a tone-mapping / fog change
+  renderer.toneMapping=on?THREE.CustomToneMapping:THREE.NoToneMapping;scene.fog=on?fogX:null;}
 export function renderFrame(){
-  if(!POST||state.xr){renderer.render(scene,camera);return;}
+  if(state.xr){renderer.render(scene,camera);return;}
   renderer.setRenderTarget(PP.main);renderer.render(scene,camera);
   const C=PP.comp.uniforms;
   PP.bright.uniforms.tIn.value=PP.main.texture;PP.bright.uniforms.uTexel.value.set(1/PP.w,1/PP.h);PP.pass(PP.bright,PP.half);
@@ -110,14 +110,14 @@ export function renderFrame(){
 }
 
 // ---------- resize ----------
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(POST)PP.resize();});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);PP.resize();});
 
 // ---------- adaptive resolution ----------
 // Fill rate (full-res float target + post passes) dominates on high-DPI screens and weak GPUs: while frames stay slow the pixel ratio
 // steps down (to half the start value, at least .75), with headroom it steps back up. A step up that makes it slow again blocks that
 // level for a while, so it doesn't pump. rAF times are vsync-capped, hence "fast" = at the refresh rate.
 const PRMAX=renderer.getPixelRatio(),PRMIN=Math.min(PRMAX,Math.max(PRMAX*.5,.75));
-export const RES={auto:true,pr:PRMAX,max:PRMAX,set:p=>{RES.pr=p;renderer.setPixelRatio(p);renderer.setSize(innerWidth,innerHeight);if(POST)PP.resize();}};
+export const RES={auto:true,pr:PRMAX,max:PRMAX,set:p=>{RES.pr=p;renderer.setPixelRatio(p);renderer.setSize(innerWidth,innerHeight);PP.resize();}};
 let acc=0,cnt=0,wait=3,slow=0,good=0,lastUp=-1,block=0,blockT=0,lock=30;
 export function adaptRes(ms){   // ms: wall time since the previous frame
   if(!RES.auto||state.xr||ms>250)return;   // VR sizes its own framebuffer; >250 ms: tab was hidden or a hitch

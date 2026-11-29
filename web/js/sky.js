@@ -1,20 +1,26 @@
+import * as THREE from './three.js';
 import {scene} from './renderer.js';
 import {WU} from './materials.js';
 
 // ---------- sky ----------
 export const skyU={uTop:{value:new THREE.Color()},uHor:{value:new THREE.Color()},uSunCol:{value:new THREE.Color()},
   uSun:{value:new THREE.Vector3(0,1,0)},uStars:{value:0},uCloud:{value:0},uFlash:{value:0},uTime:WU.uTime,
-  uCloudLit:{value:new THREE.Color()},uCloudDark:{value:new THREE.Color()},uWindOff:{value:0}};
+  uCloudLit:{value:new THREE.Color()},uCloudDark:{value:new THREE.Color()},uWindOff:{value:0},uOct:{value:5},...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)};   // fog (+grade) uniforms: built-in path   // uOct: cloud octaves (VR may drop to 3, xr.js)
 export const sky=new THREE.Mesh(new THREE.SphereGeometry(1600,48,24),new THREE.ShaderMaterial({
-  uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:false,
-  vertexShader:`varying vec3 vDir;void main(){vDir=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:true,defines:{FOG_SKY:''},   // fog: built-in path only (post.js fogs the sky itself)
+  vertexShader:`varying vec3 vDir;
+  #include <fog_pars_vertex>
+  void main(){vDir=normalize(position);vec4 mvPosition=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*mvPosition;gl_Position.z=gl_Position.w;
+  #include <fog_vertex>
+  }`,
   fragmentShader:`
-  uniform vec3 uTop,uHor,uSunCol,uSun,uCloudLit,uCloudDark;uniform float uStars,uCloud,uFlash,uTime,uWindOff;varying vec3 vDir;
+  uniform vec3 uTop,uHor,uSunCol,uSun,uCloudLit,uCloudDark;uniform float uStars,uCloud,uFlash,uTime,uWindOff,uOct;varying vec3 vDir;
+  #include <fog_pars_fragment>
   float h31(vec3 p){p=fract(p*0.3183099+.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
   float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
     return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
-  float fbm(vec2 p){float v=0.0,a=0.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<5;i++){v+=a*n2(p);p=m*p;a*=0.5;}return v;}
+  float fbm(vec2 p){float v=0.0,a=0.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<5;i++){if(float(i)>=uOct){v+=a*0.75;break;}v+=a*n2(p);p=m*p;a*=0.5;}return v;}
   void main(){
     vec3 d=normalize(vDir);
     float y=d.y;
@@ -49,10 +55,11 @@ export const sky=new THREE.Mesh(new THREE.SphereGeometry(1600,48,24),new THREE.S
     col+=vec3(0.85,0.9,1.0)*uFlash;
     gl_FragColor=vec4(col,1.0);
     #include <tonemapping_fragment>
-    #include <encodings_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
   }`
 }));
-sky.renderOrder=-1;
+sky.renderOrder=900;   // after the opaque scene, at the far plane: the cloud shader only runs where nothing covers the sky (early-z)
 scene.add(sky);
 
 // ---------- sky colors over the day ----------

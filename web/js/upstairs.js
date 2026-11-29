@@ -1,3 +1,4 @@
+import * as THREE from './three.js';
 import {scene} from './renderer.js';
 import {std} from './materials.js';
 import {BOXES} from './collision.js';
@@ -14,7 +15,7 @@ const box=(w,h,d,mat,x,y,z)=>add(new THREE.BoxGeometry(w,h,d),mat,x,UF+y,z);
 const wood=std(0x6b4a2c),dark=std(0x4e3420);
 // windows: bedroom and hall at the front (frames + night glow), frame around the balcony door
 windowAt(-2.6,HZ-.125,0,1.2,1.0,4.8);windowAt(.55,HZ-.125,0,1.1,1.0,4.8);
-box(.32,2.1,.1,dark,-HX+.125,1.05,-.55);box(.32,2.1,.1,dark,-HX+.125,1.05,.55);box(.32,.1,1.2,dark,-HX+.125,2.12,0);
+box(.32,2.1,.1,dark,-HX+.125,1.05,-.545);box(.32,2.1,.1,dark,-HX+.125,1.05,.545);   // posts 5 mm into the opening: flush with the jambs they flickerbox(.32,.1,1.2,dark,-HX+.125,2.12,0);
 
 // ---------- bedroom (west): bed against the back wall, desk under the window ----------
 export const BED={x:-2.9,z:-1.95};
@@ -52,4 +53,4 @@ const wax=std(0xf0e6cc,{roughness:.8}),flameMat=new THREE.MeshBasicMaterial({col
   const f=new THREE.Mesh(new THREE.SphereGeometry(.018,6,6),flameMat);f.scale.y=1.8;f.position.set(c[0],UF+c[1]+c[3]+.03,c[2]);cabin.add(f);});
 export const candleLight=new THREE.PointLight(0xffb35a,0,5,2);candleLight.position.set(3.7,UF+.8,1.6);candleLight.castShadow=false;scene.add(candleLight);
 // towel rack on the partition wall
-box(.06,.06,.7,dark,2.45,1.1,2.2);box(.04,.7,.62,std(0xb9c7c4,{roughness:1}),2.43,.78,2.2);
+box(.06,.06,.7,dark,2.45,1.1,2.2);box(.04,.7,.62,std(0xb9c7c4,{roughness:1}),2.43,.77,2.2);

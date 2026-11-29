@@ -1,6 +1,7 @@
 // Animals: birds over the clearing, gulls over the sea, a fox and a deer herd on land, and
 // dolphins that occasionally leap out of the water. Built from primitives when this module is
 // evaluated — imported last in main.js, so the seeded rnd() sequence of the world stays intact.
+import * as THREE from './three.js';
 import {$,isMobile,rnd,lerp,smooth} from './util.js';
 import {LAKE,SEA,FIRE,coastEdge,heightAt} from './world.js';
 import {CIRCLES,WALK_R} from './collision.js';

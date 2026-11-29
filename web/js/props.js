@@ -1,6 +1,7 @@
 // Rocks, cliff boulders, driftwood, the rope-lined ravine path and the cairn-marked mountain trails.
+import * as THREE from './three.js';
 import {rnd,hash} from './util.js';
-import {LAKE,SEA,GULLY,MTRAILS,SUMMITS,coastEdge,heightAt,pathDist} from './world.js';
+import {LAKE,SEA,GULLY,MTRAILS,SUMMITS,coastEdge,heightAt,pathDist,settle} from './world.js';
 import {scene} from './renderer.js';
 import {std,weatherize} from './materials.js';
 import {CIRCLES} from './collision.js';
@@ -8,12 +9,12 @@ import {add} from './cabin.js';
 
 // rocks
 for(let i=0;i<40;i++){const a=rnd()*6.28,r=12+rnd()*60,x=Math.cos(a)*r,z=Math.sin(a)*r;if(Math.hypot(x-LAKE.x,z-LAKE.z)<LAKE.r||x-coastEdge(z)<3||pathDist(x,z)<2.5)continue;
-  const s=.3+rnd()*1.3;const m=add(new THREE.DodecahedronGeometry(s,0),weatherize(std(0x86817a,{flatShading:true}),'rock'),x,heightAt(x,z)+s*.3,z,scene);m.rotation.set(rnd()*3,rnd()*3,rnd()*3);CIRCLES.push([x,z,s*.85]);}
+  const s=.3+rnd()*1.3;const m=add(new THREE.DodecahedronGeometry(s,0),weatherize(std(0x86817a,{flatShading:true}),'rock'),x,heightAt(x,z)+s*.3,z,scene);m.rotation.set(rnd()*3,rnd()*3,rnd()*3);settle([m],s*.1);CIRCLES.push([x,z,s*.85]);}
 
 const cliffRockMat=weatherize(std(0x7c776f,{flatShading:true}),'rock');
 for(let i=0;i<70;i++){const z=-150+rnd()*300,dx=-2-rnd()*11,x=coastEdge(z)+dx;if(pathDist(x,z)<4)continue;
   const s=.8+rnd()*2.6*(dx<-8?.6:1);const y=heightAt(x,z);
-  const m=add(new THREE.DodecahedronGeometry(s,0),cliffRockMat,x,y+s*.2,z,scene);m.scale.set(1,.7+rnd()*.8,1);m.rotation.set(rnd()*3,rnd()*3,rnd()*3);
+  const m=add(new THREE.DodecahedronGeometry(s,0),cliffRockMat,x,y+s*.2,z,scene);m.scale.set(1,.7+rnd()*.8,1);m.rotation.set(rnd()*3,rnd()*3,rnd()*3);settle([m],s*.1);
   if(Math.hypot(x,z)<120)CIRCLES.push([x,z,s*.8]);}
 const driftMat=std(0x9a8a76);
 for(let i=0;i<9;i++){const z=GULLY[4][1]-30+rnd()*60,x=coastEdge(z)-11-rnd()*3.5;const y=heightAt(x,z);if(y<SEA+.3)continue;
@@ -42,7 +43,7 @@ for(let gx=-300;gx<=300;gx+=13)for(let gz=-300;gz<=300;gz+=13){
   if(hash(gx*.7+3,gz*.7-1)<.5)continue;
   const s=.5+hash(gx+9,gz-4)*2.2;
   const m=add(new THREE.DodecahedronGeometry(s,0),mRockMat,x,y+s*.25,z,scene);
-  m.rotation.set(hash(gx,1)*3,hash(gx,2)*3,hash(gx,3)*3);m.scale.y=.6+hash(gx,4)*.7;
+  m.rotation.set(hash(gx,1)*3,hash(gx,2)*3,hash(gx,3)*3);m.scale.y=.6+hash(gx,4)*.7;settle([m],s*.1);
   CIRCLES.push([x,z,s*.8]);}
 
 // ---------- cairns mark the mountain paths; a big one stands on every summit ----------
@@ -54,11 +55,11 @@ MTRAILS.forEach((t,ti)=>{const pts=t.pts;
     const side=((i/7)|0)%2?1:-1,x=p[0]+nx*2.6*side,z=p[1]+nz*2.6*side;
     if(Math.hypot(x,z)<24)continue;                    // not right at the clearing
     const y=heightAt(x,z),n=2+(i%3===0?1:0),s=.32+hash(i,ti)*.12;
-    for(let k=0;k<n;k++){const ss=s*(1-k*.26);
-      add(new THREE.DodecahedronGeometry(ss,0),cairnMat,x,y+.3*k+ss*.45,z,scene).rotation.set(k,k*1.7,k*.6);}
-    CIRCLES.push([x,z,.3]);}});
+    const st=[];for(let k=0;k<n;k++){const ss=s*(1-k*.26);
+      const m=add(new THREE.DodecahedronGeometry(ss,0),cairnMat,x,y+.3*k+ss*.45,z,scene);m.rotation.set(k,k*1.7,k*.6);st.push(m);}
+    settle(st,s*.1);CIRCLES.push([x,z,.3]);}});
 for(const s of SUMMITS){
   const x=s[0],z=s[1],y=heightAt(x,z);
-  for(let j=0;j<4;j++){const ss=.55-j*.11;
-    add(new THREE.DodecahedronGeometry(ss,0),cairnMat,x,y+.55*j+ss*.4,z,scene).rotation.set(j*1.3,j*2.1,j*.7);}
-  CIRCLES.push([x,z,.45]);}
+  const st=[];for(let j=0;j<4;j++){const ss=.55-j*.11;
+    const m=add(new THREE.DodecahedronGeometry(ss,0),cairnMat,x,y+.55*j+ss*.4,z,scene);m.rotation.set(j*1.3,j*2.1,j*.7);st.push(m);}
+  settle(st,.055);CIRCLES.push([x,z,.45]);}
