@@ -91,7 +91,8 @@ export function onSelect(){if(fd)return;   // also the debug handle's vrTap()
 // is slow at >1.5x the refresh period, estimated as the median of recent intervals snapped to a display rate (robust to stray short ones).
 const SHI=[1,2,2,6],GR=25;let grass=null,shN=0,gT=0;
 function cullGrass(on){if(!grass){grass=[];scene.traverse(o=>{if(o.isInstancedMesh&&o.material===grassMat)grass.push(o);});}
-  for(const m of grass){const b=m.geometry.boundingSphere;m.visible=!on||Math.hypot(b.center.x-player.x,b.center.z-player.z)-b.radius<GR;}}
+  for(const m of grass){const b=m.boundingSphere;   // world bounds of the cell (chunkInstances)
+    m.visible=!on||Math.hypot(b.center.x-player.x,b.center.z-player.z)-b.radius<GR;}}
 export const VQ={level:0,fps:0,set(l){l=clamp(l|0,0,3);VQ.level=l;shN=0;
   renderer.shadowMap.autoUpdate=!(state.xr&&l>0);skyU.uOct.value=l>=2?3:5;cullGrass(l>=2);}};
 let fT=0,lastF=0,per=1000/60,hold=2,win=0,nF=0,nSlow=0,slowW=0,cleanW=0,downT=0,blockL=-1,blockT=0;const ivs=[],RATES=[120,90,72,60].map(r=>1000/r);
