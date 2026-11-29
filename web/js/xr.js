@@ -154,6 +154,7 @@ btn.addEventListener('click',()=>{
   if(!soundIsOn())$('soundBtn').click();   // no way to switch sound on inside the headset
   navigator.xr.requestSession('immersive-vr').then(s=>{session=s;s.addEventListener('select',onSelect);
     renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local');renderer.xr.setFramebufferScaleFactor(isMobile?.85:1);
+    renderer.xr.setFoveation(0);   // three 0.187 sets maximum fixed foveation (blurry edges where the browser supports it); r128 left it off
     return renderer.xr.setSession(s);})   // MSAA for the XR layer: requested at renderer creation (renderer.js)
   .catch(e=>{console.warn('VR:',e);session=null;renderer.xr.enabled=false;
     const h=$('hint');h.textContent='VR konnte nicht gestartet werden.';h.classList.remove('gone');setTimeout(()=>h.classList.add('gone'),4000);});

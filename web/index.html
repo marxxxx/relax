@@ -115,6 +115,10 @@
   </div>
 </div>
 
-<script type="module" src="js/main.js"></script>
+<script>   // no import maps (Safari < 16.4, three.js loads through one) or three.js unreachable: say so instead of hanging at 0 %
+function loadFail(t){if(loadFail.done)return;loadFail.done=1;document.getElementById('loader').innerHTML='<p>'+t+'</p>';}
+if(!(HTMLScriptElement.supports&&HTMLScriptElement.supports('importmap')))loadFail('Dein Browser ist für diese Seite zu alt. Versuche Chrome, Safari oder Firefox in aktueller Version.');
+</script>
+<script type="module" src="js/main.js" onerror="loadFail('Die Welt konnte nicht geladen werden. Prüfe die Verbindung und lade die Seite neu.')"></script>
 </body>
 </html>
