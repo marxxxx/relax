@@ -41,7 +41,7 @@ scene.onBeforeRender=(r,s,cam)=>{if(!s.fog)return;BI.camRot.set(m3.setFromMatrix
   uniform float fogDensity;uniform vec3 bFogH,bFogSun,bFogDir,bCamPos;varying vec3 vFogRay;
   float hFog(out vec3 fc){   // as post.js: density thinning with height, from a start distance, plus a little haze
     float d=length(vFogRay);vec3 rd=vFogRay/max(d,1e-4);d=max(d-bFogH.x,0.0);
-    float ry=abs(rd.y)<1e-3?1e-3:rd.y,b=bFogH.y;
+    float ry=abs(rd.y)<1e-3?1e-3:rd.y,b=max(bFogH.y,1e-4);   // b>0: a material missing these uniforms must not get 0/0
     float f=1.0-exp(-fogDensity*exp(-max(bCamPos.y,-5.0)*b)*(1.0-exp(-d*ry*b))/(ry*b));
     #ifdef FOG_SKY
      f*=0.92;

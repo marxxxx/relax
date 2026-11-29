@@ -141,7 +141,7 @@ function enter(){
 function leave(){
   player.yaw=ryaw+headYaw();player.pitch=0;rig.remove(camera);
   state.xr=false;session=null;useBuiltIn(false);renderer.xr.enabled=false;VQ.set(0);
-  for(const m of [dot,ring,veil,label])m.visible=false;fade=fd=0;pend=null;
+  for(const m of [dot,ring,veil,label])m.visible=false;fade=fd=0;pend=null;msgT=0;   // msgT: a message still running would keep the old label spot on re-entry
   btn.textContent='VR';dispatchEvent(new Event('resize'));}
 renderer.xr.addEventListener('sessionstart',enter);
 renderer.xr.addEventListener('sessionend',leave);
