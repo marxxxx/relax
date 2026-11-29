@@ -4,6 +4,7 @@ import * as THREE from './three.js';
 import {isMobile,rnd,hash,smooth,clamp,chunkInstances} from './util.js';
 import {SEA,coastEdge,RIVERS,FAR_TRAIL,riverDist,riverAt,riverNear,heightAt,pathDist} from './world.js';
 import {scene} from './renderer.js';
+import {LI} from './lights.js';
 import {std,weatherize,WU,WATER_NOISE,WATER_TAIL} from './materials.js';
 import {CIRCLES} from './collision.js';
 import {add} from './cabin.js';
@@ -308,7 +309,7 @@ const cairnMat=weatherize(std(0x8d877d,{flatShading:true}),'rock');
 const _v=new THREE.Vector3(),_c=new THREE.Color();
 export function updateValley(dt,env){
   const fireScale=1-cur.rain*.55;
-  campLight.intensity=(1.3+env.night*1.6)*fireScale*(.82+.18*Math.sin(state.T*13)*Math.sin(state.T*7.3+1)+.06*Math.random());
+  campLight.intensity=(1.3+env.night*1.6)*fireScale*(.82+.18*Math.sin(state.T*13)*Math.sin(state.T*7.3+1)+.06*Math.random())*LI;
   const {sy,day,cl,golden,sunDir,sunCol,top,hor}=env;
   riverU.uSkyTop.value.copy(top);riverU.uSkyHor.value.copy(hor);
   riverU.uSunDir.value.copy(sy>-.04?sunDir:_v.copy(sunDir).negate());

@@ -17,7 +17,7 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.NoToneMapping;   // post pass tone-maps; VR (built-in path): CustomToneMapping = ACES + grade (below)
 renderer.toneMappingExposure=1.0;
 renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.type=THREE.PCFShadowMap;   // soft edges via each light's shadow.radius (PCFSoftShadowMap is gone)
 
 export const scene=new THREE.Scene();
 export const fogX=new THREE.FogExp2(0xaabbcc,.003);   // built-in fog: VR (no post pass there)
@@ -62,6 +62,15 @@ scene.onBeforeRender=(r,s,cam)=>{if(!s.fog)return;BI.camRot.set(m3.setFromMatrix
   float fogFactor=smoothstep(fogNear,fogFar,vFogDepth);gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fogFactor);
  #endif
 #endif`;
+  // r128 non-physical point-light falloff (three ≥r155 only has the physical inverse-square one); with LI (lights.js) the levels match r128
+  SC.lights_pars_begin=SC.lights_pars_begin.replace(/float getDistanceAttenuation\([\s\S]*?\n\}/,`float getDistanceAttenuation(const in float lightDistance,const in float cutoffDistance,const in float decayExponent){   // r128 non-physical falloff
+  if(cutoffDistance>0.0&&decayExponent>0.0)return pow(saturate(-lightDistance/cutoffDistance+1.0),decayExponent);
+  return 1.0;}`);
+  if(!SC.lights_pars_begin.includes('r128 non-physical falloff'))console.error('lights_pars_begin patch failed');
+  // r128 diffuse: three ≥r15x takes the Fresnel/multi-scattering share off the diffuse term (≈1–4 % darker on these rough dielectrics)
+  {const D=[[' * diffuseBRDF * ( 1.0 - F );',' * diffuseBRDF;'],[' * BRDF_Lambert( material.diffuseContribution ) * ( 1.0 - singleScattering - multiScattering );',' * BRDF_Lambert( material.diffuseContribution );']];
+    if(!D.every(([a])=>SC.lights_physical_pars_fragment.includes(a)))console.error('lights_physical_pars_fragment patch failed');
+    for(const [a,b] of D)SC.lights_physical_pars_fragment=SC.lights_physical_pars_fragment.replace(a,b);}
   // grade as post.js (applied there in sRGB, here on an approximate sRGB of the ACES result); strength 0 = plain ACES, which is also what
   // a material without these uniforms gets (unset uniforms read 0)
   SC.tonemapping_pars_fragment=SC.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`uniform vec4 bGradeA,bGradeB;

@@ -6,7 +6,7 @@ import {canvasTex} from './textures.js';
 import {FIRE} from './world.js';
 import {WU} from './materials.js';
 import {skyU,sky,skyAt,greyify} from './sky.js';
-import {hemi,sun} from './lights.js';
+import {hemi,sun,LI} from './lights.js';
 import {glowMat,winLight} from './cabin.js';
 import {hearthLight,bounceLight,lanternLight,updateBeams} from './interior.js';
 import {candleLight} from './upstairs.js';
@@ -58,11 +58,11 @@ export function updateEnvironment(dt){
   const useSun=sy>-.04;
   const ld=useSun?sunDir:P.copy(sunDir).negate();
   sun.position.copy(target).addScaledVector(ld,140);sun.target.position.copy(target);
-  if(useSun){sun.color.copy(sunCol);sun.intensity=day*(1.25+golden*.9)*(1-cl*.78);}
-  else{sun.color.setHex(0x9fb2ff);sun.intensity=.45*smooth(-.04,-.3,sy)*(1-cl*.8);}
+  if(useSun){sun.color.copy(sunCol);sun.intensity=day*(1.25+golden*.9)*(1-cl*.78)*LI;}
+  else{sun.color.setHex(0x9fb2ff);sun.intensity=.45*smooth(-.04,-.3,sy)*(1-cl*.8)*LI;}
   hemi.color.copy(top).lerp(c.setRGB(1,1,1),.1*day).add(c.setRGB(.06,.07,.11));
   hemi.groundColor.setHex(0x3b3322).convertSRGBToLinear().multiplyScalar(.5+.9*day);
-  hemi.intensity=(.34+day*.36)*(1-cur.storm*.25)+state.flash*2.5+state.snowCover*.15*day;
+  hemi.intensity=((.34+day*.36)*(1-cur.storm*.25)+state.flash*2.5+state.snowCover*.15*day)*LI;
 
   // fog and colour grade: the post pass or the same values in the built-in path's shader chunks (VR; renderer.js)
   const fogDens=(.0026+cur.fog*.032+cur.rain*.006+cur.snow*.009)*(1-state.indoor*.85);
@@ -92,20 +92,20 @@ export function updateEnvironment(dt){
 
   // windows & fire
   const glow=Math.max(night,cl*.35,(1-day)*.6);
-  glowMat.opacity=glow*.55;winLight.intensity=glow*1.4;
+  glowMat.opacity=glow*.55;winLight.intensity=glow*1.4*LI;
   const fireScale=1-cur.rain*.55;
   const bi=state.xr;GLOW.sun.visible=GLOW.fire.visible=bi;
   if(bi){camera.getWorldPosition(c2v);GLOW.sun.position.copy(c2v).addScaledVector(ld,1200);
     GLOW.sun.material.color.copy(useSun?sunCol:c.setRGB(.62,.7,1)).multiplyScalar(useSun?.55*day*(1-cl*.85):.18*night*(1-cl*.9));
     GLOW.fire.material.color.setRGB(1,.45,.15).multiplyScalar(fireScale*(.25+night*.45)*(1-state.indoor*.6));}
-  fireLight.intensity=(1.3+night*1.6)*fireScale*(.82+.18*Math.sin(state.T*13)*Math.sin(state.T*7.3+1)+.06*Math.random());
+  fireLight.intensity=(1.3+night*1.6)*fireScale*(.82+.18*Math.sin(state.T*13)*Math.sin(state.T*7.3+1)+.06*Math.random())*LI;
 
   shF=(shF+1)&3;if(shF===0)fireLight.shadow.needsUpdate=true;else if(shF===2)hearthLight.shadow.needsUpdate=true;
-  hearthLight.intensity=(.9+night*.4)*(.8+.2*Math.sin(state.T*11+2)*Math.sin(state.T*6.1)+.06*Math.random());
-  lanternLight.intensity=.25+glow*.6;
-  candleLight.intensity=(.35+glow*.5)*(.85+.15*Math.sin(state.T*13)*Math.sin(state.T*7.3));
+  hearthLight.intensity=(.9+night*.4)*(.8+.2*Math.sin(state.T*11+2)*Math.sin(state.T*6.1)+.06*Math.random())*LI;
+  lanternLight.intensity=(.25+glow*.6)*LI;
+  candleLight.intensity=(.35+glow*.5)*(.85+.15*Math.sin(state.T*13)*Math.sin(state.T*7.3))*LI;
   const sunIn=day*(1-cl*.9);
-  bounceLight.intensity=hearthLight.intensity*.22+sunIn*.45;
+  bounceLight.intensity=hearthLight.intensity*.22+sunIn*.45*LI;   // hearthLight already carries LI
   updateBeams(sunDir,.32*sunIn*(1+cur.fog*.5),c.copy(sunCol));
   return Object.assign(env,{sy,day,night,golden,cl,glow,fireScale,sunIn});
 }
