@@ -1,5 +1,5 @@
 #!/bin/sh
-# Entrypoint of .adw/gpu/Dockerfile. Puts the agent user into the group that owns the host's render
+# Entrypoint of .adw/image/Dockerfile. Puts the agent user into the group that owns the host's render
 # nodes, then runs the base image's entrypoint. compose group_add would not do: the base
 # entrypoint drops to the user with gosu, which keeps only the groups listed in /etc/group.
 set -eu

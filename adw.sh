@@ -28,21 +28,8 @@ export PROJECT_ROOT="$root"
 export HOST_UID="${HOST_UID:-$(id -u)}"
 export HOST_GID="${HOST_GID:-$(id -g)}"
 
-# Opt-in host GPU for headless Chromium (AGENT_GPU=1), Linux hosts only: see .adw/README.md.
-gpu=
-if [ "${AGENT_GPU:-}" = 1 ]; then
-  if [ -d /dev/dri ]; then
-    gpu=1
-  else
-    echo "adw.sh: AGENT_GPU=1, but this host has no /dev/dri; starting without the GPU." >&2
-  fi
-fi
-
 # docker compose with this project's compose files.
 compose() {
-  if [ -n "$gpu" ]; then
-    set -- -f "$root/.adw/compose.gpu.yml" "$@"
-  fi
   # Opt-in Docker daemon (AGENT_DIND=1): root-equivalent on the host, see .adw/README.md.
   if [ "${AGENT_DIND:-}" = 1 ]; then
     if [ -n "${AGENT_CA_DIR:-}" ]; then
@@ -56,9 +43,11 @@ compose() {
   docker compose --project-directory "$root" -f "$root/.adw/compose.yml" "$@"
 }
 
-# Newest build of the configured image (AGENT_IMAGE or the default); offline, the local one starts.
-# The GPU image is rebuilt on the newest base image instead, from the cache when it is unchanged.
-if [ -n "$gpu" ]; then
+# Newest build of the configured image (AGENT_IMAGE or the default). A project image built from
+# .adw/compose.yml (build:) is rebuilt on the newest base image instead, from the cache when the
+# base is unchanged, and without pulling when the base image exists only locally. Offline, the
+# local image starts.
+if compose config ai-dev-workflow 2>/dev/null | grep -q '^    build:'; then
   compose build --pull ai-dev-workflow || compose build ai-dev-workflow \
     || echo "adw.sh: could not build the image; starting the local one." >&2
 else

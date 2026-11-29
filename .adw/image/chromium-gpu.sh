@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installed by .adw/gpu/Dockerfile in place of Playwright's Chromium binaries (the originals are
+# Installed by .adw/image/Dockerfile in place of Playwright's Chromium binaries (the originals are
 # <name>.real). With a usable render node, ANGLE renders on the host GPU through Mesa Vulkan;
 # without one, Chromium starts unchanged (SwiftShader).
 for node in /dev/dri/renderD*; do

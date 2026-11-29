@@ -1,6 +1,6 @@
-# Image of the opt-in GPU overlay (.adw/compose.gpu.yml): the agent image plus what headless
-# Chromium needs to render WebGL on the host GPU instead of SwiftShader (CPU).
-# The launchers rebuild it on the newest base image on every start; see .adw/README.md, section 7.
+# relax's agent image, built by .adw/compose.yml: the ai-dev-workflow image plus what headless
+# Chromium needs to render WebGL on the host GPU instead of SwiftShader (CPU). The launchers
+# rebuild it on the newest base image on every start; see .adw/README.md, section 7.
 ARG BASE_IMAGE=marxx/ai-dev-workflow:node-latest
 FROM ${BASE_IMAGE}
 
