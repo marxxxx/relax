@@ -1,5 +1,5 @@
 // VR mode (WebXR) for phone-in-headset viewers (Cardboard): head rotation only, one button (tap).
-// Look at the ground + tap = jump there; look ahead / up + tap = next viewpoint. No post pass in VR (post.js useBuiltIn).
+// Look at walkable ground for 1.5 s (ring fills) or tap = jump there; look ahead / up + tap = next viewpoint. No post pass in VR (post.js useBuiltIn).
 import * as THREE from './three.js';
 import {$,clamp,isMobile} from './util.js';
 import {renderer,scene,camera,rig} from './renderer.js';
@@ -13,6 +13,7 @@ import {BALC,UF} from './house.js';
 import {FPX,FPZ} from './interior.js';
 import {soundIsOn} from './audio.js';
 import {state} from './state.js';
+import {mkDwell,dwell,disarm} from './dwell.js';
 
 const EYE=1.62,MAXT=30,FADE=.2;   // 'local' reference space: its origin is the head at session start
 const btn=$('vrBtn');
@@ -46,11 +47,17 @@ const mk=(geo,col,o,parent)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMate
   m.renderOrder=990;m.frustumCulled=false;m.visible=false;parent.add(m);return m;};
 const dot=mk(new THREE.CircleGeometry(.007,12),0xffffff,.75,camera);dot.position.z=-1;let dotD=1;   // radius .007 at 1 m, scaled with the distance
 const ring=mk(new THREE.RingGeometry(.17,.25,32).rotateX(-Math.PI/2),0xffffff,.85,scene);
+// fill arc over the ring: clockwise from the far side (as seen by the viewer) up to uP = dwell progress
+const fill=new THREE.Mesh(new THREE.RingGeometry(.17,.25,48).rotateX(-Math.PI/2),new THREE.ShaderMaterial({uniforms:{uP:{value:0},uCol:{value:new THREE.Color(0xffffff)}},
+  vertexShader:'varying vec2 vP;void main(){vP=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+  fragmentShader:'uniform float uP;uniform vec3 uCol;varying vec2 vP;void main(){if(fract(atan(vP.x,-vP.y)/6.2832+1.0)>uP)discard;gl_FragColor=vec4(uCol,.95);}',
+  transparent:true,depthTest:false,depthWrite:false,fog:false,toneMapped:false}));
+fill.renderOrder=991;fill.frustumCulled=false;fill.visible=false;scene.add(fill);const dw=mkDwell();
 const veil=mk(new THREE.SphereGeometry(.25,16,8),0x000000,0,camera);veil.material.side=THREE.BackSide;veil.renderOrder=1000;
 const lc=document.createElement('canvas');lc.width=1024;lc.height=256;const lx=lc.getContext('2d');
 const ltex=new THREE.CanvasTexture(lc);ltex.colorSpace=THREE.SRGBColorSpace;
 const label=mk(new THREE.PlaneGeometry(1.6,.4),0xffffff,1,scene);label.material.map=ltex;
-export const HUD={dot,ring,label};
+export const HUD={dot,ring,fill,label};
 let lText=null,msgT=0,lYaw=0,lFollow=false,lSnap=true;
 function say(t,dur){if(msgT<=0)lSnap=true;msgT=dur;if(t===lText)return;lText=t;
   const L=t.split('\n');lx.clearRect(0,0,1024,256);lx.font='600 46px Karla, system-ui, sans-serif';
@@ -82,7 +89,7 @@ function gaze(){camera.getWorldPosition(eye);camera.getWorldDirection(dir);
   hit.set(eye.x+dir.x*t,0,eye.z+dir.z*t);hit.y=floorAt(hit.x,hit.z,player.y);
   return okAt(hit.x,hit.z,hit.y)?1:2;}
 export function onSelect(){if(fd)return;   // also the debug handle's vrTap()
-  if(aim===1)go([hit.x,hit.z,hit.y]);
+  if(aim===1){go([hit.x,hit.z,hit.y]);disarm(dw);}
   else if(aim===0)nextView();}
 
 // ---------- adaptive quality: phone GPUs drop frames in dense spots, and in a headset every dropped frame is felt ----------
@@ -119,10 +126,13 @@ export function updateXR(dt){
   if(fd){fade=clamp(fade+fd*dt/FADE,0,1);if(fd>0&&fade>=1){if(pend)arrive();fd=-1;}else if(fd<0&&fade<=0)fd=0;}
   rig.position.set(player.x,player.y+EYE,player.z);rig.rotation.y=ryaw;
   player.yaw=ryaw+headYaw();   // keyboard walking (Bluetooth) follows the gaze
+  if(fd)camera.getWorldDirection(dir);   // no gaze() during the fade, but the disarmed dwell still tracks the head
   aim=fd?0:gaze();
-  ring.visible=aim>0;
+  if(dwell(dw,aim===1,dir,dt))go([hit.x,hit.z,hit.y]);
+  ring.visible=aim>0;fill.visible=aim===1&&dw.p>0;
   if(aim){ring.position.set(hit.x,hit.y+.04,hit.z);ring.scale.setScalar(1+eye.distanceTo(hit)*.04);
-    ring.material.color.setHex(aim===1?0xffffff:0xff6a55);ring.material.opacity=aim===1?.85:.5;}
+    ring.material.color.setHex(aim===1?0xffffff:0xff6a55);ring.material.opacity=aim===1?(fill.visible?.35:.85):.5;}
+  if(fill.visible){fill.position.copy(ring.position);fill.scale.copy(ring.scale);fill.rotation.y=Math.atan2(-dw.a.x,-dw.a.z);fill.material.uniforms.uP.value=dw.p;}
   veil.visible=fade>0;veil.material.opacity=fade;
   dotD+=((aim?eye.distanceTo(hit):8)-dotD)*Math.min(1,dt*10);dot.position.z=-dotD;dot.scale.setScalar(dotD);
   msgT-=dt;label.visible=msgT>0;dot.visible=true;
@@ -137,13 +147,13 @@ function enter(){
   if(state.mode!=='fp')setMode('fp');state.rider=null;state.watch=null;
   ryaw=player.yaw;rig.add(camera);camera.position.set(0,0,0);camera.rotation.set(0,0,0);
   state.xr=true;useBuiltIn(true);renderer.compile(scene,camera);   // all programs now, not as hitches in the headset
-  fade=1;fd=-1;say('Boden anschauen + tippen: dorthin springen\nGeradeaus schauen + tippen: nächster Ort',8);
+  fade=1;fd=-1;say('Boden anschauen: Ring füllt sich → Sprung\nGeradeaus schauen + tippen: nächster Ort',8);
   lastF=fT||performance.now();ivs.length=0;per=1000/60;hold=2;win=nF=nSlow=slowW=cleanW=0;downT=blockT=0;blockL=-1;VQ.set(0);
   btn.textContent='VR beenden';}
 function leave(){
   player.yaw=ryaw+headYaw();player.pitch=0;rig.remove(camera);
   state.xr=false;session=null;useBuiltIn(false);renderer.xr.enabled=false;VQ.set(0);
-  for(const m of [dot,ring,veil,label])m.visible=false;fade=fd=0;pend=null;msgT=0;   // msgT: a message still running would keep the old label spot on re-entry
+  for(const m of [dot,ring,fill,veil,label])m.visible=false;fade=fd=0;pend=null;msgT=0;Object.assign(dw,mkDwell());   // msgT: a message still running would keep the old label spot on re-entry
   btn.textContent='VR';dispatchEvent(new Event('resize'));}
 renderer.xr.addEventListener('sessionstart',enter);
 renderer.xr.addEventListener('sessionend',leave);
