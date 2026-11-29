@@ -9,8 +9,12 @@ export let renderer;
 const gl2=canvas.getContext('webgl2',{alpha:false,depth:true,stencil:false,antialias:false,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:'high-performance',xrCompatible:true});
 const noGL=()=>{$('loader').innerHTML='<p>Dein Browser kann hier kein WebGL starten. Versuche Chrome, Safari oder Firefox in aktueller Version.</p>';};
 if(!gl2){noGL();throw new Error('WebGL2 missing');}
+// three's XR manager reads the context attributes once, here at creation, and asks the XR layer for MSAA (samples 4) if they say
+// antialias: the canvas has none (FXAA in the post pass), but three copies the frame into the XR layer, which should have it
+const ga=gl2.getContextAttributes;gl2.getContextAttributes=()=>Object.assign(ga.call(gl2),{antialias:true});
 try{renderer=new THREE.WebGLRenderer({canvas,context:gl2});}
 catch(e){ noGL(); throw e; }
+finally{ delete gl2.getContextAttributes; }
 renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.5:2));
 renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;

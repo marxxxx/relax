@@ -154,9 +154,7 @@ btn.addEventListener('click',()=>{
   if(!soundIsOn())$('soundBtn').click();   // no way to switch sound on inside the headset
   navigator.xr.requestSession('immersive-vr').then(s=>{session=s;s.addEventListener('select',onSelect);
     renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local');renderer.xr.setFramebufferScaleFactor(isMobile?.85:1);
-    // the canvas has no MSAA (FXAA in the post pass does the AA) and three copies that into the XR layer: ask the layer for MSAA
-    const gl=renderer.getContext(),ga=gl.getContextAttributes;gl.getContextAttributes=()=>Object.assign(ga.call(gl),{antialias:true});
-    return renderer.xr.setSession(s).finally(()=>{delete gl.getContextAttributes;});})
+    return renderer.xr.setSession(s);})   // MSAA for the XR layer: requested at renderer creation (renderer.js)
   .catch(e=>{console.warn('VR:',e);session=null;renderer.xr.enabled=false;
     const h=$('hint');h.textContent='VR konnte nicht gestartet werden.';h.classList.remove('gone');setTimeout(()=>h.classList.add('gone'),4000);});
 });
