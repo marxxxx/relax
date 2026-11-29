@@ -1,6 +1,6 @@
 // Terrain height field and landmarks: lake, campfire, coast, trail, ravine and the paths up to the summits.
 import * as THREE from './three.js';
-import {clamp,smooth,fbm,vnoise,hash} from './util.js';
+import {clamp,smooth,fbm,vnoise,hash,isMobile} from './util.js';
 
 export const LAKE={x:30,z:-24,r:13};
 export const FIRE=new THREE.Vector3(5.5,0,7);
@@ -173,6 +173,15 @@ export function heightAt(x,z){
   const r=Math.hypot(x,z);
   if(r>298){const [d,hp]=onPoly(x,z,FAR_TRAIL.pts);const k=(1-smooth(2,8,d))*smooth(298,312,r);if(k>0)h=h*(1-k)+hp*k;}   // blend ramps in with r, no cliff at the mask edge
   return riverShape(x,z,h);}
+// ---- the rendered terrain (terrain.js): a grid of linear triangles over heightAt. Where the ground bends sharply (foot of the
+// cliff) it lies above heightAt — up to 1.7 m (desktop) / 4.5 m (phone grid) — so walking (collision.js floorAt) stays on it.
+export const TS=1600,TSEG=isMobile?240:580;   // big enough to hold the far plain and the outer ring
+const GS=TS/TSEG,GH=new Map();
+const gh=(i,j)=>{const k=i*4096+j;let v=GH.get(k);if(v===undefined){if(GH.size>2e5)GH.clear();v=heightAt(i*GS-TS/2,j*GS-TS/2);GH.set(k,v);}return v;};
+export function meshHeight(x,z){   // cells split along the (i,j+1)-(i+1,j) diagonal, as three's PlaneGeometry (rotated flat) does
+  const gx=(x+TS/2)/GS,gz=(z+TS/2)/GS,i=Math.floor(gx),j=Math.floor(gz),fx=gx-i,fz=gz-j,hb=gh(i,j+1),hd=gh(i+1,j);
+  if(fx+fz<=1){const ha=gh(i,j);return ha+(hd-ha)*fx+(hb-ha)*fz;}
+  const hc=gh(i+1,j+1);return hc+(hb-hc)*(1-fx)+(hd-hc)*(1-fz);}
 // rivers shape the ground around them: rounded bed, banks, a gently rising floodplain, then valley sides back to the land.
 // Each river lowers or raises; raising is suppressed near another river's channel, and lowering always wins (confluences).
 function riverShape(x,z,h){

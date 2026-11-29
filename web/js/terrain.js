@@ -1,12 +1,11 @@
 import * as THREE from './three.js';
 import {isMobile,smooth,fbm,distSeg} from './util.js';
-import {LAKE,FIRE,SEA,coastEdge,heightAt,pathDist,riverAt} from './world.js';
+import {LAKE,FIRE,SEA,coastEdge,heightAt,pathDist,riverAt,TS,TSEG} from './world.js';
 import {scene} from './renderer.js';
 import {weatherize,WU,WATER_NOISE,WATER_TAIL} from './materials.js';
 import {state,cur} from './state.js';
 
 // ---------- terrain ----------
-const TS=1600,TSEG=isMobile?240:580;   // big enough to hold the far plain and the outer ring
 const tg=new THREE.PlaneGeometry(TS,TS,TSEG,TSEG);tg.rotateX(-Math.PI/2);
 const tp=tg.attributes.position;
 for(let i=0;i<tp.count;i++){tp.setY(i,heightAt(tp.getX(i),tp.getZ(i)));}
