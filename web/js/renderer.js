@@ -12,7 +12,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.5:2));
 renderer.setSize(innerWidth,innerHeight);
 renderer.outputEncoding=THREE.sRGBEncoding;
 export const POST=renderer.capabilities.isWebGL2;
-renderer.toneMapping=POST?THREE.NoToneMapping:THREE.ACESFilmicToneMapping;
+renderer.toneMapping=POST?THREE.NoToneMapping:THREE.CustomToneMapping;   // Custom: ACES + grade (below)
 renderer.toneMappingExposure=1.0;
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -20,5 +20,53 @@ renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 export const scene=new THREE.Scene();
 export const fogX=new THREE.FogExp2(0xaabbcc,.003);   // built-in fog: WebGL1, and in VR (no post pass there)
 scene.fog=POST?null:fogX;
+// ---------- built-in look (WebGL1, VR): height fog + colour grade, patched into three's shader chunks before any material compiles ----------
+// The post pass (post.js) does both on WebGL2; without it (scene.fog=fogX) the FogExp2 path becomes the same analytic height fog and
+// CustomToneMapping becomes ACES + the post pass's grade. Extra uniforms are shared by reference: plain {x,y,z(,w)} objects survive
+// three's cloneUniforms (only Vector/Color/… get cloned) and upload like vectors. environment.js writes them.
+// BI.fogH: start distance, height falloff, haze · fogSun/fogDir: sun-side fog tint · gradeA: shadow tint + saturation · gradeB: highlight tint + strength
+export const BI={fogH:{x:30,y:.026,z:.0006},fogSun:{x:0,y:0,z:0},fogDir:{x:0,y:1,z:0},gradeA:{x:1,y:1,z:1,w:1},gradeB:{x:1,y:1,z:1,w:0}};
+export const BIU={bFogH:{value:BI.fogH},bFogSun:{value:BI.fogSun},bFogDir:{value:BI.fogDir},bGradeA:{value:BI.gradeA},bGradeB:{value:BI.gradeB}};
+{const SC=THREE.ShaderChunk;
+  SC.fog_pars_vertex='#ifdef USE_FOG\n varying float fogDepth;\n #ifdef FOG_EXP2\n  varying vec3 vFogRay;\n #endif\n#endif';
+  // ray from the camera in world space: transpose(mat3(viewMatrix))*mvPosition (GLSL ES 1.0 has no transpose)
+  SC.fog_vertex='#ifdef USE_FOG\n fogDepth=-mvPosition.z;\n #ifdef FOG_EXP2\n  vFogRay=vec3(dot(viewMatrix[0].xyz,mvPosition.xyz),dot(viewMatrix[1].xyz,mvPosition.xyz),dot(viewMatrix[2].xyz,mvPosition.xyz));\n #endif\n#endif';
+  SC.fog_pars_fragment=`#ifdef USE_FOG
+ uniform vec3 fogColor;varying float fogDepth;
+ #ifdef FOG_EXP2
+  uniform float fogDensity;uniform vec3 bFogH,bFogSun,bFogDir;varying vec3 vFogRay;
+  float hFog(out vec3 fc){   // as post.js: density thinning with height, from a start distance, plus a little haze
+    float d=length(vFogRay);vec3 rd=vFogRay/max(d,1e-4);d=max(d-bFogH.x,0.0);
+    float ry=abs(rd.y)<1e-3?1e-3:rd.y,b=bFogH.y;
+    float f=1.0-exp(-fogDensity*exp(-max(cameraPosition.y,-5.0)*b)*(1.0-exp(-d*ry*b))/(ry*b));
+    #ifdef FOG_SKY
+     f*=0.92;
+    #else
+     f=1.0-(1.0-f)*exp(-d*bFogH.z);
+    #endif
+    fc=mix(fogColor,bFogSun,pow(max(dot(rd,bFogDir),0.0),6.0));return clamp(f,0.0,1.0);}
+ #else
+  uniform float fogNear;uniform float fogFar;
+ #endif
+#endif`;
+  SC.fog_fragment=`#ifdef USE_FOG
+ #ifdef FOG_EXP2
+  vec3 fogC;float fogFactor=hFog(fogC);gl_FragColor.rgb=mix(gl_FragColor.rgb,fogC,fogFactor);
+ #else
+  float fogFactor=smoothstep(fogNear,fogFar,fogDepth);gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fogFactor);
+ #endif
+#endif`;
+  // grade as post.js (applied there in sRGB, here on an approximate sRGB of the ACES result); strength 0 = plain ACES, which is also what
+  // a material without these uniforms gets (unset uniforms read 0)
+  SC.tonemapping_pars_fragment=SC.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`uniform vec4 bGradeA,bGradeB;
+vec3 CustomToneMapping(vec3 color){vec3 c=ACESFilmicToneMapping(color);if(bGradeB.w<=0.0)return c;
+  vec3 s=pow(c,vec3(1.0/2.2));float l=dot(s,vec3(.299,.587,.114));vec3 g=mix(vec3(l),s,bGradeA.w);
+  g=mix(g,g*bGradeA.rgb*1.3,(1.0-smoothstep(0.0,0.55,l))*0.5);
+  g=mix(g,1.0-(1.0-g)*(1.0-bGradeB.rgb*0.35),smoothstep(0.5,1.0,l)*0.35);
+  g=mix(g,g*g*(3.0-2.0*g),0.35);
+  return pow(mix(s,clamp(g,0.0,1.0),bGradeB.w),vec3(2.2));}`);
+  // every material carrying fog uniforms also gets the grade ones (custom ShaderMaterials with fog clone UniformsLib.fog)
+  for(const U of [THREE.UniformsLib.fog,...Object.values(THREE.ShaderLib).map(l=>l.uniforms)])
+    for(const k in BIU)if(U.fogDensity||k.startsWith('bGrade'))U[k]={value:BIU[k].value};}
 export const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,2500);
 export const rig=new THREE.Group();scene.add(rig);   // VR: carries the camera to the player's spot, the headset turns it inside

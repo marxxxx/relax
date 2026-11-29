@@ -86,9 +86,9 @@ if(POST){
   PP.resize();
   PP.pass=(mat,target)=>{PP.quad.material=mat;renderer.setRenderTarget(target);renderer.render(PP.scene,PP.cam);};
 }
-// VR has no post pass (single-camera screen-space effects don't work per eye): use the WebGL1 look — built-in ACES + FogExp2
+// VR has no post pass (single-camera screen-space effects don't work per eye): use the WebGL1 look — ACES + grade, height fog (renderer.js)
 export function useBuiltIn(on){if(!POST)return;
-  renderer.toneMapping=on?THREE.ACESFilmicToneMapping:THREE.NoToneMapping;scene.fog=on?fogX:null;
+  renderer.toneMapping=on?THREE.CustomToneMapping:THREE.NoToneMapping;scene.fog=on?fogX:null;
   scene.traverse(o=>{if(o.material)for(const m of [].concat(o.material))m.needsUpdate=true;});}   // r128 doesn't recompile on a tone-mapping change
 export function renderFrame(){
   if(!POST||state.xr){renderer.render(scene,camera);return;}

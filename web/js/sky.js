@@ -4,12 +4,17 @@ import {WU} from './materials.js';
 // ---------- sky ----------
 export const skyU={uTop:{value:new THREE.Color()},uHor:{value:new THREE.Color()},uSunCol:{value:new THREE.Color()},
   uSun:{value:new THREE.Vector3(0,1,0)},uStars:{value:0},uCloud:{value:0},uFlash:{value:0},uTime:WU.uTime,
-  uCloudLit:{value:new THREE.Color()},uCloudDark:{value:new THREE.Color()},uWindOff:{value:0},uOct:{value:5}};   // uOct: cloud octaves (VR may drop to 3, xr.js)
+  uCloudLit:{value:new THREE.Color()},uCloudDark:{value:new THREE.Color()},uWindOff:{value:0},uOct:{value:5},...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)};   // fog (+grade) uniforms: built-in path   // uOct: cloud octaves (VR may drop to 3, xr.js)
 export const sky=new THREE.Mesh(new THREE.SphereGeometry(1600,48,24),new THREE.ShaderMaterial({
-  uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:false,
-  vertexShader:`varying vec3 vDir;void main(){vDir=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);gl_Position.z=gl_Position.w;}`,
+  uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:true,defines:{FOG_SKY:''},   // fog: built-in path only (post.js fogs the sky itself)
+  vertexShader:`varying vec3 vDir;
+  #include <fog_pars_vertex>
+  void main(){vDir=normalize(position);vec4 mvPosition=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*mvPosition;gl_Position.z=gl_Position.w;
+  #include <fog_vertex>
+  }`,
   fragmentShader:`
   uniform vec3 uTop,uHor,uSunCol,uSun,uCloudLit,uCloudDark;uniform float uStars,uCloud,uFlash,uTime,uWindOff,uOct;varying vec3 vDir;
+  #include <fog_pars_fragment>
   float h31(vec3 p){p=fract(p*0.3183099+.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
   float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
   float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
@@ -50,6 +55,7 @@ export const sky=new THREE.Mesh(new THREE.SphereGeometry(1600,48,24),new THREE.S
     gl_FragColor=vec4(col,1.0);
     #include <tonemapping_fragment>
     #include <encodings_fragment>
+    #include <fog_fragment>
   }`
 }));
 sky.renderOrder=900;   // after the opaque scene, at the far plane: the cloud shader only runs where nothing covers the sky (early-z)

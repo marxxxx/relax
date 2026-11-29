@@ -44,11 +44,11 @@ export const WATER_NOISE=`
 export const WATER_TAIL=`
       #ifdef USE_FOG
         #ifdef FOG_EXP2
-          float fogFactor=1.-exp(-fogDensity*fogDensity*fogDepth*fogDepth);
+          vec3 fogC;float fogFactor=hFog(fogC);   // height fog (renderer.js)
         #else
-          float fogFactor=smoothstep(fogNear,fogFar,fogDepth);
+          vec3 fogC=fogColor;float fogFactor=smoothstep(fogNear,fogFar,fogDepth);
         #endif
-        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*gl_FragColor.a,fogFactor);
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogC*gl_FragColor.a,fogFactor);
       #endif
       #include <tonemapping_fragment>
       #include <encodings_fragment>`;

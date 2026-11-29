@@ -1,6 +1,6 @@
 // Per-frame lighting: sun and moon, sky colours, fog and colour grade, window glow and fire light.
 import {lerp,smooth} from './util.js';
-import {renderer,camera,POST,fogX} from './renderer.js';
+import {renderer,camera,POST,fogX,BI} from './renderer.js';
 import {WU} from './materials.js';
 import {skyU,sky,skyAt,greyify} from './sky.js';
 import {hemi,sun} from './lights.js';
@@ -12,7 +12,7 @@ import {target} from './controls.js';
 import {PP} from './post.js';
 import {state,cur} from './state.js';
 
-const top=new THREE.Color(),hor=new THREE.Color(),sunCol=new THREE.Color(),tmp=new THREE.Color();
+const top=new THREE.Color(),hor=new THREE.Color(),sunCol=new THREE.Color(),tmp=new THREE.Color(),sT=new THREE.Color(),hT=new THREE.Color();
 const sunDir=new THREE.Vector3();
 const c=new THREE.Color(),c2=new THREE.Color(),P=new THREE.Vector3(),c2v=new THREE.Vector3(),fwd=new THREE.Vector3();
 // values derived each frame that other modules' updates read
@@ -55,12 +55,21 @@ export function updateEnvironment(dt){
   hemi.groundColor.setHex(0x3b3322).convertSRGBToLinear().multiplyScalar(.5+.9*day);
   hemi.intensity=(.34+day*.36)*(1-cur.storm*.25)+state.flash*2.5+state.snowCover*.15*day;
 
+  // fog and colour grade: the post pass (WebGL2) or the same values in the built-in path's shader chunks (WebGL1, VR; renderer.js)
   const fogDens=(.0026+cur.fog*.032+cur.rain*.006+cur.snow*.009)*(1-state.indoor*.85);
   const expo=1.0+night*.25*(1-state.indoor)+state.indoor*.3*day;
-  if(!POST||state.xr){fogX.color.copy(hor);fogX.density=fogDens;renderer.toneMappingExposure=expo;}
+  const fStart=lerp(40,3,Math.max(cur.fog,cur.snow*.6,cur.rain*.4))*(1-state.indoor*.7),fFall=lerp(.026,.015,cur.fog),fHaze=.0006*(1-state.indoor*.9)+cur.fog*.004;
+  const fSun=c2.copy(hor).lerp(sunCol,.55*(1-cl*.7)*smooth(-.1,.05,sy));
+  // colour grade: two-tone palettes per time of day
+  sT.setRGB(.55,.72,.85).lerp(c.setRGB(.62,.45,.85),golden).lerp(c.setRGB(.38,.5,.92),night*.85).lerp(c.setRGB(.62,.46,.4),state.indoor*.7);
+  hT.setRGB(1,.93,.78).lerp(c.setRGB(1,.68,.42),golden).lerp(c.setRGB(.7,.85,1),night*.7).lerp(c.setRGB(1,.74,.48),state.indoor*.6);
+  const sat=1.1-cur.storm*.15-cur.fog*.08;
+  if(!POST||state.xr){fogX.color.copy(hor);fogX.density=fogDens*.55;renderer.toneMappingExposure=expo;
+    Object.assign(BI.fogH,{x:fStart,y:fFall,z:fHaze});Object.assign(BI.fogSun,{x:fSun.r,y:fSun.g,z:fSun.b});Object.assign(BI.fogDir,{x:sunDir.x,y:sunDir.y,z:sunDir.z});
+    Object.assign(BI.gradeA,{x:sT.r,y:sT.g,z:sT.b,w:sat});Object.assign(BI.gradeB,{x:hT.r,y:hT.g,z:hT.b,w:1});}
   else{const C=PP.comp.uniforms;
-    C.uFogCol.value.copy(hor);C.uFogSun.value.copy(hor).lerp(sunCol,.55*(1-cl*.7)*smooth(-.1,.05,sy));C.uSunDir.value.copy(sunDir);
-    C.uFogDens.value=fogDens*.55;C.uFogStart.value=lerp(40,3,Math.max(cur.fog,cur.snow*.6,cur.rain*.4))*(1-state.indoor*.7);C.uFogFall.value=lerp(.026,.015,cur.fog);C.uHaze.value=.0006*(1-state.indoor*.9)+cur.fog*.004;
+    C.uFogCol.value.copy(hor);C.uFogSun.value.copy(fSun);C.uSunDir.value.copy(sunDir);
+    C.uFogDens.value=fogDens*.55;C.uFogStart.value=fStart;C.uFogFall.value=fFall;C.uHaze.value=fHaze;
     C.uExposure.value=expo;C.uTime.value=state.T;
     // shafts: from the sun by day, faintly from the moon at night
     const lightDir=sy>-.04?sunDir:P.copy(sunDir).negate();
@@ -70,11 +79,7 @@ export function updateEnvironment(dt){
     PP.occ.uniforms.uSunUV.value.set(sp3.x*.5+.5,sp3.y*.5+.5);PP.radial.uniforms.uSunUV.value.copy(PP.occ.uniforms.uSunUV.value);
     C.uRayCol.value.copy(sy>-.04?sunCol:c.setRGB(.5,.6,.9));
     C.uRayInt.value=facing*(sy>-.04?smooth(-.04,.06,sy):.25*smooth(-.04,-.25,sy))*(1-cl*.8)*(.45+cur.fog*.7+state.wet*.3)*.55;
-    // colour grade: two-tone palettes per time of day
-    const sT=C.uShadowTint.value,hT=C.uHighTint.value;
-    sT.setRGB(.55,.72,.85).lerp(c.setRGB(.62,.45,.85),golden).lerp(c.setRGB(.38,.5,.92),night*.85).lerp(c.setRGB(.62,.46,.4),state.indoor*.7);
-    hT.setRGB(1,.93,.78).lerp(c.setRGB(1,.68,.42),golden).lerp(c.setRGB(.7,.85,1),night*.7).lerp(c.setRGB(1,.74,.48),state.indoor*.6);
-    C.uSat.value=1.1-cur.storm*.15-cur.fog*.08;}
+    C.uShadowTint.value.copy(sT);C.uHighTint.value.copy(hT);C.uSat.value=sat;}
 
   // windows & fire
   const glow=Math.max(night,cl*.35,(1-day)*.6);
