@@ -102,3 +102,18 @@ the capability set and the `HOST_UID`/`HOST_GID` settings: the runtime depends o
 Relative paths in `.adw/compose.yml` resolve against the project root (the launchers pass
 `--project-directory`), so write `./db-init`, not `../db-init`.
 Details: https://github.com/marxxxx/ai-dev-workflow/blob/main/docker/README.md
+
+## 7. Host GPU for the browser (Linux)
+
+relax builds its own image: `.adw/compose.yml` builds `.adw/image/Dockerfile`, the ai-dev-workflow
+image (`AGENT_IMAGE` or the default) plus Mesa Vulkan drivers, and passes the host's `/dev/dri`
+into the container. Every Chromium that Playwright starts, including the Playwright MCP, then
+renders WebGL on the host GPU; without a GPU it renders on the CPU (SwiftShader) at well under
+1 fps. Each start rebuilds the image on the newest base image, from the cache when nothing changed.
+
+This needs a Linux host with `/dev/dri`. Docker Desktop on Windows/macOS passes no GPU to Linux
+containers: remove the `devices:` entry from `.adw/compose.yml` there. The agent has direct access
+to the host's GPU kernel driver.
+
+Check it inside the container: in a page served from `localhost`, the `WEBGL_debug_renderer_info`
+renderer names the host GPU, not `SwiftShader`.
