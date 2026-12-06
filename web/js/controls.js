@@ -3,7 +3,7 @@ import * as THREE from './three.js';
 import {$,clamp,lerp,smooth} from './util.js';
 import {canvas,camera} from './renderer.js';
 import {heightAt,SEA} from './world.js';
-import {blocked,tooSteep,floorAt,isInside,WALK_R} from './collision.js';
+import {blocked,tooSteep,floorAt,isInside,openLake,WALK_R} from './collision.js';
 import {state,cur} from './state.js';
 import {setPanel} from './ui.js';
 
@@ -130,6 +130,9 @@ export function updateCamera(dt){
       camera.rotation.set(fly?rideCtl.pitch:clamp(bp-.03+rideCtl.pitch,-1.3,1.3),r.g.rotation.y+Math.PI,0);
       camera.position.copy(camP);target.copy(camP);
     }else{
+    if(!drop.on&&openLake(player.x,player.z)){   // the ice thawed under you: back to the nearest shore
+      const g=findGround(player.x,player.z);player.x=g[0];player.z=g[1];player.y=floorAt(g[0],g[1]);
+      const h=$('hint');h.textContent='Das Eis taut – zurück ans Ufer';h.classList.remove('gone');setTimeout(hideHint,4000);}
     const {f,r,run}=moveAxes(),sp=(run?4.6:2.4)*dt;
     const sy_=Math.sin(player.yaw),cy=Math.cos(player.yaw);
     const mx=(-sy_*f+cy*r)*sp,mz=(-cy*f-sy_*r)*sp;
