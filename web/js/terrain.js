@@ -4,6 +4,7 @@ import {LAKE,FIRE,SEA,coastEdge,heightAt,pathDist,riverAt,TS,TSEG} from './world
 import {scene} from './renderer.js';
 import {weatherize,WU,WATER_NOISE,WATER_TAIL} from './materials.js';
 import {state,cur} from './state.js';
+import {hemi,sun,LI} from './lights.js';
 
 // ---------- terrain ----------
 const tg=new THREE.PlaneGeometry(TS,TS,TSEG,TSEG);tg.rotateX(-Math.PI/2);
@@ -51,12 +52,14 @@ terrain.receiveShadow=true;scene.add(terrain);
 // Same water model as the river (valley.js): transparent by depth (the sandy shallows show through), Fresnel sky reflection,
 // the forest rim mirrored in calm water, sun/moon glint. Still water, so the ripples drift with the wind instead of a current:
 // gusts roughen passing patches (cat's paws), a storm raises whitecaps, wind lanes and surf on the lee shore, rain adds rings.
-const WL=-1.0;   // water level; the wind blows toward +x, as trees, grass and smoke lean
+// When it snows the lake freezes from the shallows inward (state.ice, snowpack.js) and the snow cover settles on the ice.
+const WL=LAKE.y;   // water level; the wind blows toward +x, as trees, grass and smoke lean
 const lakeU={...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),uTime:WU.uTime,   // fog uniforms: built-in fog (VR)
   uWind:WU.uWind,uRain:{value:0},uStorm:{value:0},
   uOff:{value:new THREE.Vector2()},uGust:{value:new THREE.Vector2()},uC:{value:new THREE.Vector2(LAKE.x,LAKE.z)},
   uSunDir:{value:new THREE.Vector3()},uSunCol:{value:new THREE.Color()},uSkyTop:{value:new THREE.Color()},uSkyHor:{value:new THREE.Color()},
-  uScat:{value:new THREE.Color()},uBank:{value:new THREE.Color()},uWood:{value:new THREE.Color()},uFoam:{value:new THREE.Color()}};
+  uScat:{value:new THREE.Color()},uBank:{value:new THREE.Color()},uWood:{value:new THREE.Color()},uFoam:{value:new THREE.Color()},
+  uIce:{value:0},uSnow:WU.uSnow,uLit:{value:new THREE.Color()}};   // uLit: light on an upward face, as the scene's lit materials get it
 const lakeMat=new THREE.ShaderMaterial({uniforms:lakeU,fog:true,transparent:true,depthWrite:false,
   blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,   // premultiplied alpha
   vertexShader:`
@@ -69,7 +72,7 @@ const lakeMat=new THREE.ShaderMaterial({uniforms:lakeU,fog:true,transparent:true
       #include <fog_vertex>
     }`,
   fragmentShader:`
-    uniform vec3 uSkyTop,uSkyHor,uSunDir,uSunCol,uScat,uBank,uWood,uFoam; uniform vec2 uOff,uGust,uC; uniform float uTime,uRain,uWind,uStorm;
+    uniform vec3 uSkyTop,uSkyHor,uSunDir,uSunCol,uScat,uBank,uWood,uFoam,uLit; uniform vec2 uOff,uGust,uC; uniform float uTime,uRain,uWind,uStorm,uIce,uSnow;
     varying vec3 vW; varying float vDepth;
     #include <fog_pars_fragment>
     ${WATER_NOISE}
@@ -124,6 +127,21 @@ const lakeMat=new THREE.ShaderMaterial({uniforms:lakeU,fog:true,transparent:true
       float lee=smoothstep(-.2,.6,dot(normalize(p),Dw));
       foam=max(foam,smoothstep(.25,.02,dep)*smoothstep(.4,.75,n2(pw*vec2(1.5,.8)-uOff*2.))*(.1+.6*k*lee));
       col=col*(1.-foam)+uFoam*foam;a=a*(1.-foam)+foam;
+      // ice: freezes from the shallows inward (whole lake at uIce .9 = ICE_WALK) and thins out toward the edge of the mesh, where
+      // the walk floor ramps down too (collision.js); glossy, dark clear ice over deep water, milky in the shallows, fine cracks
+      float n0=n2(vW.xz*.35)*.6+n2(vW.xz*1.3+5.)*.4;
+      float ice=smoothstep(-.06,.06,uIce*2.-dep-.3*n0)*smoothstep(${(LAKE.r*1.45).toFixed(2)},${(LAKE.r*1.25).toFixed(2)},length(p));
+      if(ice>0.){
+        vec3 Ni=normalize(vec3(n2(vW.xz*2.)-.5,25.,n2(vW.xz*2.+7.)-.5));
+        float fi=.03+.97*pow(1.-max(dot(Ni,V),0.),5.);
+        vec3 Ri=reflect(-V,Ni);Ri.y=abs(Ri.y);
+        float cr=smoothstep(.02,0.,abs(n2(vW.xz*.7+3.)-.5))+.6*smoothstep(.015,0.,abs(n2(vW.xz*2.1)-.5));
+        vec3 ic=mix(vec3(.06,.09,.11),vec3(.5,.58,.64),clamp(smoothstep(1.3,.2,dep)*.55+.25*n0+cr*.35,0.,1.))*uLit;
+        ic=mix(ic,mix(uSkyHor,uSkyTop,pow(Ri.y,.5)),fi*.7)+uSunCol*pow(max(dot(Ri,uSunDir),0.),300.)*3.;
+        // snow on the ice, with wind-swept patches of bare ice while the cover is thin
+        float sn=uSnow*smoothstep(.15,.45,n2(vW.xz*vec2(.12,.3))*.6+n2(vW.xz*.6)*.4+uSnow*.6-.3);
+        ic=mix(ic,vec3(.93,.95,1.)*uLit,sn);
+        col=mix(col,ic,ice);a=mix(a,1.,ice);}
       gl_FragColor=vec4(col,a)*smoothstep(0.,.06,vDepth);             // soft waterline
       ${WATER_TAIL}
     }`});
@@ -151,5 +169,8 @@ export function updateLake(dt,env){
     .lerp(_c.copy(hor).multiplyScalar(.7),.12+cur.fog*.5);                                                          // the forest rim, hazy in fog
   U.uBank.value.setRGB(.07,.09,.04).lerp(_c.setRGB(.6,.63,.66),state.snowCover*.6).multiplyScalar(.2+.8*day+fl);
   U.uFoam.value.setRGB(.78,.82,.8).multiplyScalar(.1+.7*day+fl).lerp(sunCol,golden*.25);
-  U.uRain.value=cur.rain;U.uStorm.value=cur.storm;
+  U.uRain.value=cur.rain;U.uStorm.value=cur.storm;U.uIce.value=state.ice;
+  // Lambert light on an upward face (three: irradiance/π, intensities carry LI = π): hemisphere sky colour + sun or moon
+  _v.copy(sun.position).sub(sun.target.position).normalize();
+  U.uLit.value.copy(hemi.color).multiplyScalar(hemi.intensity/LI).add(_c.copy(sun.color).multiplyScalar(sun.intensity/LI*Math.max(0,_v.y)));
 }

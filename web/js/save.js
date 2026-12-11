@@ -1,6 +1,6 @@
 // Save/resume: where you are (walking spot or orbit view), the weather and the time of day go to
 // localStorage every second and when the page is left; on the next visit they are restored. Uses no rnd().
-import {$} from './util.js';
+import {$,clamp} from './util.js';
 import {state,W,cur} from './state.js';
 import {viewState,setView} from './controls.js';
 
@@ -11,7 +11,7 @@ let last=0,off=false;   // off: "Neu beginnen" cleared the save, don't write it 
 export function writeSave(){
   if(off)return;const now=new Date();
   const s={player:viewState(),                                    // x/z = ground plane (world units), y = height
-    weather:{preset:state.wKey},                                  // key of W
+    weather:{preset:state.wKey,snow:+state.snowCover.toFixed(3),ice:+state.ice.toFixed(3)},   // key of W; snow cover and lake ice 0..1
     time:{hour:+state.hour.toFixed(3),real:now.toISOString()},    // hour = in-game time of day
     savedAt:now.toISOString()};
   try{localStorage.setItem(KEY,JSON.stringify(s));state.savedAt=now;}catch(e){}}
@@ -26,7 +26,8 @@ export const restored=readSave();
 if(restored){const S=restored,t=S.time||{},w=S.weather||{};
   if(isFinite(t.hour))state.hour=((t.hour%24)+24)%24;
   if(W[w.preset])state.wKey=w.preset;
-  Object.assign(cur,W[state.wKey]);state.snowCover=cur.snow;state.wet=cur.rain;   // start in the saved weather instead of blending in from 'klar'
+  Object.assign(cur,W[state.wKey]);state.wet=cur.rain;   // start in the saved weather instead of blending in from 'klar'
+  state.snowCover=clamp(Number.isFinite(w.snow)?w.snow:cur.snow,0,1);state.ice=clamp(Number.isFinite(w.ice)?w.ice:cur.snow,0,1);   // before setView: findGround needs the ice
   setView(S.player);
   state.savedAt=new Date(S.savedAt);
   const hh=Math.floor(state.hour),mm=Math.floor((state.hour-hh)*60);

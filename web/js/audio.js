@@ -55,7 +55,7 @@ export function updateAudio(dt,env){
       A.windG.gain.setTargetAtTime((.08+cur.wind*.35)*(1-state.indoor*.6),t,.6);
       A.rainG.gain.setTargetAtTime(cur.rain*.32*(1-state.indoor*.35),t,.6);{const cd=cp.x-coastEdge(cp.z);A.surfG.gain.setTargetAtTime(clamp(1-(cd+14)/110,0,1)*(.18+cur.wind*.3)*(1-state.indoor*.7),t,.8);}A.rl.frequency.setTargetAtTime(6500-state.indoor*5000,t,.5);
       {const rd=riverDist(cp.x,cp.z),k=clamp(1-(rd-4)/80,0,1);A.riverG.gain.setTargetAtTime(k*k*.3*(1-state.indoor*.7),t,.8);}
-      A.cricketG.gain.setTargetAtTime(night*(1-cl*.7)*(1-cur.rain)*(1-cur.snow)*.012,t,1);}
+      A.cricketG.gain.setTargetAtTime(night*(1-cl*.7)*(1-cur.rain)*(1-Math.max(cur.snow,state.snowCover))*.012,t,1);}
     const fd=cp.distanceTo(FIRE),fv=Math.max(clamp(1-fd/45,0,1)*.22*fireScale*(1-state.indoor*.8),clamp(1-cp.distanceTo(hearthLight.position)/12,0,1)*.2);
     if(Math.random()<dt*9)crackle(fv);
     if(day>.6&&cur.rain<.2&&cur.snow<.3&&Math.random()<dt*.18)chirp(.035*(1-cl*.6));}

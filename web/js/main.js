@@ -46,10 +46,12 @@ const {camera,renderer,scene}=R,{WU}=MA,{state,SPEEDS}=ST,{player,setMode}=CO,{a
 // ---------- main loop ----------
 function tick(dt){
   state.T+=dt;WU.uTime.value=state.T;
-  if(state.playing&&!state.dragging)state.hour=(state.hour+dt/SPEEDS[state.speedI][0])%24;
+  const gh=state.playing&&!state.dragging?dt/SPEEDS[state.speedI][0]:0;   // game hours this frame
+  state.hour=(state.hour+gh)%24;
 
   WE.updateWeather(dt);
   const env=EN.updateEnvironment(dt);
+  WE.updateSnow(dt,gh,env);
   SE.updateSea(env);
   TE.updateLake(dt,env);
   EF.updateEffects(dt,env);

@@ -2,7 +2,7 @@
 import * as THREE from './three.js';
 import {clamp,smooth,fbm,vnoise,hash,isMobile} from './util.js';
 
-export const LAKE={x:30,z:-24,r:13};
+export const LAKE={x:30,z:-24,r:13,y:-1};   // y: water level
 export const FIRE=new THREE.Vector3(5.5,0,7);
 // ---- coast: to the west the plateau breaks off as a cliff down to a beach and the sea
 export const SEA=-24;

@@ -72,7 +72,7 @@ export function updateEffects(dt,env){
     pp.needsUpdate=pc.needsUpdate=true;}
 
   // fireflies
-  flies.material.opacity=night*(1-cl)*(1-cur.rain)*(1-cur.snow);
+  flies.material.opacity=night*(1-cl)*(1-cur.rain)*(1-Math.max(cur.snow,state.snowCover));   // no fireflies over lying snow
   if(flies.material.opacity>.01){const p=flies.geometry.attributes.position,col=flies.geometry.attributes.color;
     for(let i=0;i<FF;i++){const f=flyData[i];const tt=state.T*.4+f.p;
       p.setXYZ(i,f.x+Math.sin(tt*1.3)*1.5,heightAt(f.x,f.z)+f.y+Math.sin(tt*2.1)*.5,f.z+Math.cos(tt)*1.5);

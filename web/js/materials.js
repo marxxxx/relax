@@ -5,7 +5,7 @@ export const WU={uTime:{value:0},uWind:{value:.25},uSnow:{value:0},uWet:{value:0
 export function weatherize(mat,key,extraVertex){
   mat.onBeforeCompile=(s)=>{
     Object.assign(s.uniforms,WU);
-    s.vertexShader='uniform float uTime;\nuniform float uWind;\nvarying float vUp;\nvarying float vH;\n'+s.vertexShader
+    s.vertexShader='uniform float uTime;\nuniform float uWind;\nuniform float uSnow;\nvarying float vUp;\nvarying float vH;\n'+s.vertexShader
       .replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
         vec3 wn=objectNormal;
         #ifdef USE_INSTANCING
