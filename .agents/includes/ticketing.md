@@ -1,8 +1,6 @@
-<!-- DO NOT EDIT — generated from agent-src/includes/ticketing-github.md; run `node agent-src/generate.mjs` -->
-
+<!-- DO NOT EDIT — generated from @strobl_dev/adw@0.45.0 -->
 # Ticketing: GitHub Issues
 
-Generated from `agent-src/includes/ticketing-github.md` for relax — do not edit by hand.
 Use the `gh` CLI for every ticket operation. Issues live in `marxxxx/relax`.
 
 ## Read
@@ -19,7 +17,7 @@ is the number.
 ```bash
 cat <<'BODY_EOF' | gh issue create --repo marxxxx/relax --title "<title>" \
   --label "status:in-progress" --body-file -
-<a few sentences summarizing the spec; spec path>
+<a few sentences summarizing the agreed scope>
 BODY_EOF
 ```
 
@@ -34,13 +32,15 @@ BODY_EOF
 
 ## Post the spec
 
-Post the agreed scope as a readable comment: heading, the spec path if there is one, then the full
-text. If it exceeds GitHub's 65,536-character comment limit, split it at heading boundaries into
-numbered comments (`## Approved Spec (1/2)`, …), each repeating the path line.
+Post the condensed scope (`agent-dev` section 2, **Scope agreed**) as a readable comment: the
+heading, then the summary and any views. No spec or plan path.
 
 ```bash
-{ printf '## Approved Spec\n`<spec path>`\n\n'; cat <spec path>; } \
-  | gh issue comment <number> --repo marxxxx/relax --body-file -
+cat <<'BODY_EOF' | gh issue comment <number> --repo marxxxx/relax --body-file -
+## Approved Spec
+
+<summary and views>
+BODY_EOF
 ```
 
 ## Status

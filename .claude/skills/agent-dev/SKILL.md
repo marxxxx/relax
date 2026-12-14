@@ -2,8 +2,7 @@
 name: agent-dev
 description: Implement a relax change end-to-end with the superpowers workflow, optionally starting from a ticket. Use when the user runs /agent-dev or $agent-dev, with or without a ticket id.
 ---
-<!-- DO NOT EDIT — generated from agent-src/skills/agent-dev; run `node agent-src/generate.mjs` -->
-
+<!-- DO NOT EDIT — generated from @strobl_dev/adw@0.45.0 -->
 # relax Agent Dev
 
 Take one change from request to pull request with the **superpowers** workflow, unmodified. This
@@ -18,13 +17,16 @@ when you report cost.
 3. If a ticket id was given: read the ticket and its comments, then move it to `in-progress`. If it
    already was, this run **resumes** an earlier one. Find where that one stopped, working on the
    ticket's branch (see **Naming**) if one exists:
-   - **Spec file, no plan** — a `Approved Spec` comment names an approved spec file. Skip
-     brainstorming: invoke the superpowers `writing-plans` skill with that spec, then follow the
-     workflow from there.
+   - **Spec file, no plan** — the ticket has a `Approved Spec` comment, and the branch holds the
+     spec file that carries the ticket reference. If the branch already holds the implementation
+     (its plan was discarded at integration), continue at **Integration options offered**.
+     Otherwise skip brainstorming: invoke the superpowers `writing-plans` skill with that spec,
+     then follow the workflow from there.
    - **Spec file and plan** (a plan file for that spec) — development was interrupted. Compare the
      plan's tasks with the branch's commits and working tree to find what is done, confirm that with
      the user, then continue executing the plan from the first unfinished task, as its header says.
-   - **Otherwise** — continue with section 2, with the ticket and its comments as context.
+   - **Otherwise** — continue with section 2, with the ticket and its comments (including a
+     `Approved Spec` comment whose spec file is not found) as context.
 
    The **Scope agreed** hook has already fired for a posted `Approved Spec`; do not post it again.
    When resuming, if no `Cost Summary` comment covers the earlier session, ask whether to
@@ -51,34 +53,63 @@ created in a dev container is unreachable from there or collides with the checko
   user flows), also ask the user whether you should test it end to end in the running app or they
   prefer to test it manually. If they want you to but `AGENTS.md` has no end-to-end section, say so
   right away. Record the answer, together with the checks it covers, in the agreed scope.
+- **Approaches compared** — read the project's architecture decision records (ADRs) for the area
+  first; `AGENTS.md` says where they are. If an approach contradicts an accepted ADR, tell the user:
+  choosing it means superseding that ADR.
 - **Spec or plan written, handed to the user for review** — lead with a **show-me** view of its
   design, so the user can judge it without reading the whole file; the file stays the record.
   show-me is user-invoked only, so read `.agents/skills/show-me/SKILL.md` and follow it. If it is
   missing, say once that adw's `upgrade` command installs it, then continue without it.
 - **Scope agreed** (brainstorming hands over to building, at whatever size it chose) — the ticket
   must say what gets built. If the user asked for a new ticket, create it now with the ticket
-  include's commands (it starts in `in-progress`): a short title and the agreed scope as its
-  description (for a written spec, a summary plus its path; add the ticket number to the spec). With
-  a given ticket, post with the include's commands as `Approved Spec` comments: the written spec
-  with its path if there is one, otherwise the agreements reached in the conversation, or nothing if
-  the ticket already said everything. If the scope changes later in the run, post the final version
-  again at close-out.
+  include's commands (it starts in `in-progress`): a short title and a few sentences summarizing the
+  agreed scope as its description (add the ticket number to a written spec). With a given ticket,
+  post with the include's commands as `Approved Spec` comments: for a written spec a condensed
+  view of it, otherwise the agreements reached in the conversation, or nothing if the ticket already
+  said everything. The condensed view is for people who will not read the whole spec: run show-me
+  again on the final, approved spec, then write 3–5 sentences on what gets built and what explicitly
+  does not, followed by the text views show-me produced that clarify the requirement (Mermaid
+  included), as they are. None are forced: a trivial spec may need no view. HTML views stay with the
+  user. Without show-me, the sentences alone. Spec and plan files are local working files: never name
+  their paths on the ticket. If the scope changes later in the run, post the final version again at
+  close-out.
+- **Scope agreed: architecture decision?** — settle with the user whether the agreed design makes an
+  architecture decision: one the project's ADR guidance lists, or one that is expensive to reverse
+  and that a later reader would question (a new technology or dependency, module boundaries or how
+  modules communicate, data model or storage, a public API, a cross-cutting policy such as a
+  security default). Following an existing ADR or convention, a bug fix, or a local change is not
+  one. A spec does not record a decision: it is a working file. Settle in the same question whether
+  the design will add, remove or change a container (a separately running unit), an external system
+  it talks to, or a module or a dependency between modules (a new endpoint or field is none of
+  these): propose yes or no with a one-line reason for the user to confirm. Record both answers in
+  the agreed scope.
 - **Branch created** — name it per **Naming** below.
 - **Implementation verified, before integrating** — if the work sits on `main`, move it
   to a branch per **Naming**. Only if the agreed scope says the agent tests end to end: start the
   app as the `AGENTS.md` end-to-end section describes, exercise the changed flows in a browser
   (Playwright), capture evidence (screenshots outside the repo, or observations), and shut the app
   down. If there is no such section, no browser tooling, or startup fails, do not block: report it
-  in the summary instead.
+  in the summary instead. If the agreed scope includes an architecture decision, record it now with
+  the `adr` skill, from the design and the code as built, and commit it on the branch. If the agreed
+  scope includes an architecture decision or an architecture change, then document the architecture
+  with the `architecture` skill: if `docs/architecture/README.md` exists, in `update` mode,
+  otherwise `init`; commit the result on the branch. A change with neither never touches
+  `docs/architecture/`.
 - **Integration options offered** (merge, PR, keep, discard), or the workflow finishes without
   offering them — do **not** present them: the choice is already made. Base branch
-  `main`. Write the implementation summary (section 3), then push the branch and open a
+  `main`. If a plan file exists for this work (also from an earlier run), discard it
+  without asking when `.adw/project.json` has `"agentDev": { "discardPlan": true }`; otherwise ask
+  whether to discard the plan documents (default: yes). On yes, set that key in
+  `.adw/project.json` (keep every other key) and tell the user once that removing it brings the
+  question back; a no is not recorded. To discard: delete the file (`git rm` if it is tracked on the
+  branch) and commit, together with the key. The spec is not affected. Write the implementation summary (section 3), then push the branch and open a
   **draft pull request** with the ticket include's commands, so a human can review and test before
   publishing it. PR title per **Naming** below; the summary plus the ticket reference is the PR
   description.
 
-The spec and plan the workflow writes, if any, are the only durable working files. Only the agreed
-scope goes onto the ticket; the plan stays in the repo.
+The spec and plan the workflow writes, if any, are the only durable working files, the plan only
+until it is discarded. Only the agreed
+scope goes onto the ticket; the plan never does.
 
 ### Naming
 
@@ -91,16 +122,31 @@ Both names derive from the ticket: its number, and a **short title** (its title 
 
 ## 3. Close-out
 
-The `Implementation Summary` — at most about 250 words:
+The `Implementation Summary` — at most about 250 words. Under each heading, one bullet
+per distinct point; never run several points together in one paragraph:
 
 ```markdown
 ## Implementation Summary
-**Approach** — what was built and how.
-**Consequences** — behavior, API, data, or config changes.
-**Possible side effects** — what else this could affect.
-**Watch when testing** — concrete things to check. State the end-to-end status: tested by the
-agent (what, with evidence), left to manual testing at the user's request, or not tested (why).
-Spec: <path, if any> · Plan: <path, if any> · PR: <link, added once the draft PR exists>
+
+**Approach**
+- <what was built and how>
+
+**Consequences**
+- <a behavior, API, data, or config change>
+
+**Possible side effects**
+- <what else this could affect>
+
+**Watch when testing**
+- <a concrete thing to check>
+- <end-to-end status: tested by the agent (what, with evidence), left to manual testing at the
+  user's request, or not tested (why)>
+
+**Decisions**
+- <an ADR this change adds or supersedes, or none>
+- <an earlier, unrecorded decision the work relied on, as a candidate to backfill>
+
+PR: <link, added once the draft PR exists>
 ```
 
 Once the draft PR is open, produce the `Cost Summary` per `.agents/includes/cost.md`. With a
@@ -117,5 +163,6 @@ ticket at `in-progress`. Failed attempts then still count toward the ticket's co
 
 - Never close the ticket; acceptance is human.
 - Never merge and never publish the draft PR; both belong to the human reviewer.
+- Never change the context or decision of an accepted ADR; supersede it with a new one.
 - Post nothing to the ticket beyond the agreed scope, the implementation summary, and the cost
   comments.

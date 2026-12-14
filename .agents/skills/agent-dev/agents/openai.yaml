@@ -1,4 +1,4 @@
-# DO NOT EDIT — generated from agent-src/skills/agent-dev; run `node agent-src/generate.mjs`
+# DO NOT EDIT — generated from @strobl_dev/adw@0.45.0
 interface:
   display_name: "relax Agent Dev"
   short_description: "Ticket to PR with the superpowers workflow"

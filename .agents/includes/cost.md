@@ -1,5 +1,4 @@
-<!-- DO NOT EDIT — generated from agent-src/includes/cost.md; run `node agent-src/generate.mjs` -->
-
+<!-- DO NOT EDIT — generated from @strobl_dev/adw@0.45.0 -->
 # Cost Summary
 
 How `agent-dev` totals what one run cost. Nothing is recorded during the run: a run is a **time

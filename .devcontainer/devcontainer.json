@@ -1,0 +1,53 @@
+// Dev Container for the coding agents (Claude Code, Codex, OpenCode) of this project.
+// Written by `adw upgrade` from the old compose setup; this file is yours to edit. adw only ever moves its own version
+// pins here: the ghcr.io/marxxxx/ai-dev-workflow/* Features, the base image digest and the harness
+// Features' "version" options (./adw.sh rebuild in the default "latest" mode, and adw upgrade).
+// Start it with ./adw.sh (or VS Code: "Dev Containers: Reopen in Container"); see .adw/README.md.
+// Secrets are never written here: ${localEnv:NAME} reads them from your shell when the container starts.
+{
+  "name": "relax-ai",
+  "image": "ghcr.io/marxxxx/ai-dev-workflow/base@sha256:deba12d89eaaa250904ac6756aa3365dee05cd5c566ead11a21f737296699bcd",
+  "features": {
+    "ghcr.io/marxxxx/ai-dev-workflow/toolstack:1.0.9": {},
+    "ghcr.io/marxxxx/ai-dev-workflow/claude-code:1.0.1": {},
+    "ghcr.io/marxxxx/ai-dev-workflow/superpowers:1.0.1": {},
+    "ghcr.io/marxxxx/ai-dev-workflow/serena:1.0.2": {},
+    "ghcr.io/marxxxx/ai-dev-workflow/playwright:1.0.0": {},
+    "ghcr.io/marxxxx/ai-dev-workflow/context7:1.0.0": {},
+    "ghcr.io/marxxxx/ai-dev-workflow/github-cli:1.0.0": {},
+    "ghcr.io/marxxxx/ai-dev-workflow/node-stack:1.0.1": {}
+  },
+  "remoteUser": "dev",
+  "init": true,
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+  "workspaceFolder": "/workspace",
+  "containerEnv": {
+    "CONTEXT7_API_KEY": "${localEnv:CONTEXT7_API_KEY}",
+    "AZURE_TENANT_ID": "${localEnv:AZURE_TENANT_ID}",
+    "HTTP_PROXY": "${localEnv:HTTP_PROXY}",
+    "HTTPS_PROXY": "${localEnv:HTTPS_PROXY}",
+    "NO_PROXY": "${localEnv:NO_PROXY}",
+    "http_proxy": "${localEnv:http_proxy}",
+    "https_proxy": "${localEnv:https_proxy}",
+    "no_proxy": "${localEnv:no_proxy}"
+  },
+  "runArgs": [
+    "--cap-drop=ALL",
+    "--cap-add=CHOWN",
+    "--cap-add=DAC_OVERRIDE",
+    "--cap-add=FOWNER",
+    "--cap-add=KILL",
+    "--cap-add=SETUID",
+    "--cap-add=SETGID",
+    "--security-opt=no-new-privileges",
+    "--shm-size=1g"
+  ],
+  "mounts": [
+    {
+      "source": "relax-ai_deps-node-modules",
+      "target": "/workspace/node_modules",
+      "type": "volume"
+    },
+    "source=relax-ai_agent-home,target=/var/lib/adw/legacy-home,type=volume,readonly"
+  ]
+}

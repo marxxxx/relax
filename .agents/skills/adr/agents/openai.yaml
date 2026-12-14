@@ -1,0 +1,5 @@
+# DO NOT EDIT — generated from @strobl_dev/adw@0.45.0
+interface:
+  display_name: "relax ADR"
+  short_description: "Record, supersede or backfill an architecture decision"
+  default_prompt: "Use $adr to record this relax architecture decision."
