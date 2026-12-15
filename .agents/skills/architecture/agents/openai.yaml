@@ -1,4 +1,4 @@
-# DO NOT EDIT — generated from @strobl_dev/adw@0.45.0
+# DO NOT EDIT — generated from @strobl_dev/adw@0.46.0
 interface:
   display_name: "relax Architecture"
   short_description: "Create, update or check the architecture diagrams"

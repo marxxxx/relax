@@ -1,22 +1,29 @@
-// DO NOT EDIT — generated from @strobl_dev/adw@0.45.0
+// DO NOT EDIT — generated from @strobl_dev/adw@0.46.0
 // Starts the project's Dev Container with the pinned devcontainer CLI and runs a command in it:
 // ./adw.sh [command [args...]] (no command opens bash); ./adw.sh rebuild [--force] looks up newer
 // versions (container.updates "latest") and recreates the container when the config then differs from
-// the one it runs; --force, or "pinned", recreates it unconditionally.
+// the one it runs; --force, or "pinned", recreates it unconditionally. ./adw.sh refresh [--dry-run] only
+// moves the pins to the newest versions, on the host, without starting the container.
 // A changed .devcontainer/ recreates the container on the next start.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const CLI = '@devcontainers/cli@0.92.0';
-const ADW = '@strobl_dev/adw@0.45.0';
+const ADW = '@strobl_dev/adw@0.46.0';
+export const ADW_NAME = ADW.slice(0, ADW.lastIndexOf('@'));
 
 const CERT_EXT = /\.(crt|pem|cer|cert)$/i;
 export const HASH_FILE = '.adw/.devcontainer.sha256';
 const CHANGED = 'The Dev Container config changed; recreating the container.';
+// Repeated from lib/constants.mjs (this file is copied into projects and imports nothing from the package; a test pins them).
+export const OUTBOX_DIR = '.adw/outbox';
+export const HOST_REMOTE = 'adw';
+export const HOST_GIT_TARGET = '/var/lib/adw/host.git';
 
 /** Whether `dir` is an existing absolute directory (what AGENT_CA_DIR must be). */
 export const isUsableCaDir = (dir) =>
@@ -61,6 +68,48 @@ export function syncCerts(caDir, destDir) {
 export function buildsWithCerts(root) {
   const file = path.join(root, '.devcontainer', 'Dockerfile');
   return fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('COPY certs/');
+}
+
+/** Create `.adw/outbox/.gitkeep` when it is missing (the container's outbox mount needs the folder). Returns whether it wrote it. */
+export function ensureOutbox(root) {
+  const keep = path.join(root, OUTBOX_DIR, '.gitkeep');
+  if (fs.existsSync(keep)) return false;
+  fs.mkdirSync(path.dirname(keep), { recursive: true });
+  fs.writeFileSync(keep, '');
+  return true;
+}
+
+/**
+ * Make sure the project's git has the remote `adw` pointing at the outbox folder (what the container
+ * pushes its work to), so `git fetch adw` brings it in. An `adw` remote on the outbox of another folder
+ * (the project moved) is pointed at this one ('updated'); one pointing anywhere else is left alone
+ * ('present'). Never throws; 'skipped' without a `.git` or when git fails.
+ */
+export function ensureHostRemote(root, { spawn = spawnSync, platform = process.platform } = {}) {
+  try {
+    if (!fs.existsSync(path.join(root, '.git'))) return 'skipped';
+    const git = (...args) => spawn('git', ['-C', root, ...args], { stdio: ['ignore', 'pipe', 'ignore'], encoding: 'utf8' });
+    const url = path.resolve(root, OUTBOX_DIR).replace(/\\/g, '/');
+    const current = git('remote', 'get-url', HOST_REMOTE);
+    if (current.status !== 0) return git('remote', 'add', HOST_REMOTE, url).status === 0 ? 'added' : 'skipped';
+    const norm = (u) => {
+      const s = String(u ?? '').trim().replace(/\\/g, '/').replace(/\/+$/, '');
+      return platform === 'win32' ? s.toLowerCase() : s;
+    };
+    const have = norm(current.stdout);
+    if (have === norm(url) || !have.endsWith(`/${norm(OUTBOX_DIR)}`)) return 'present';
+    return git('remote', 'set-url', HOST_REMOTE, url).status === 0 ? 'updated' : 'skipped';
+  } catch {
+    return 'skipped';
+  }
+}
+
+/** Whether the project's Dev Container config mounts the host's `.git` (then the project must be a git repository). */
+export function mountsHostGit(root) {
+  return ['devcontainer.json', 'compose.yml'].some((name) => {
+    const file = path.join(root, '.devcontainer', name);
+    return fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes(HOST_GIT_TARGET);
+  });
 }
 
 /** Written by the Dev Container CLI itself (on every `up`, also VS Code's): never a config change of the project's. */
@@ -145,7 +194,20 @@ export const upArgs = (root, { rebuild = false } = {}) =>
 export const execArgs = (root, argv) =>
   ['--yes', CLI, 'exec', '--workspace-folder', root, ...(argv.length ? argv : ['bash'])];
 
-export const refreshArgs = (root) => ['--yes', ADW, 'refresh', '--root', root];
+export const refreshArgs = (root, { dryRun = false } = {}) =>
+  ['--yes', ADW, 'refresh', '--root', root, ...(dryRun ? ['--dry-run'] : [])];
+
+/**
+ * Where `npx <adw> refresh` runs: the project, so its .npmrc applies; but outside it when the project is the
+ * adw package itself, which npx would otherwise take for the requested package (and find no `adw` bin).
+ */
+export function refreshCwd(root, { name = ADW_NAME, tmp = os.tmpdir() } = {}) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))?.name === name ? tmp : root;
+  } catch {
+    return root;
+  }
+}
 
 /** The project's `container.updates` ('latest' | 'pinned'); a missing file or key means 'latest'. */
 export function updateMode(root) {
@@ -163,6 +225,10 @@ export function main(argv, { root, env, spawn = spawnSync, platform = process.pl
     log(`Old compose setup found: run npx ${ADW} upgrade`);
     return 1;
   }
+  if (mountsHostGit(root) && !fs.existsSync(path.join(root, '.git'))) {
+    log('adw needs a git repository here: run git init and commit, then start again.');
+    return 1;
+  }
   const full = loadEnv(root, env);
   if (full.AGENT_CA_DIR) {
     if (!buildsWithCerts(root)) {
@@ -170,12 +236,21 @@ export function main(argv, { root, env, spawn = spawnSync, platform = process.pl
     } else if (isUsableCaDir(full.AGENT_CA_DIR)) syncCerts(full.AGENT_CA_DIR, path.join(root, '.devcontainer', 'certs'));
     else log(`AGENT_CA_DIR=${full.AGENT_CA_DIR} is not an existing absolute directory; certificates are not copied.`);
   }
-  const run = (npxArgs, stdio) => {
+  const run = (npxArgs, stdio, cwd = root) => {
     const { command, args, shell } = npxInvocation(platform, npxArgs, { execPath, exists });
-    const result = spawn(command, args, { cwd: root, env: full, shell, stdio });
+    const result = spawn(command, args, { cwd, env: full, shell, stdio });
     if (result.error) log(`Could not run npx: ${result.error.message}`);
     return result.status ?? 1;
   };
+  if (argv[0] === 'refresh' && (argv.length === 1 || (argv.length === 2 && argv[1] === '--dry-run'))) {
+    return run(refreshArgs(root, { dryRun: argv.length === 2 }), 'inherit', refreshCwd(root));
+  }
+  try {
+    ensureOutbox(root);
+  } catch (err) {
+    log(`Could not create ${OUTBOX_DIR}/.gitkeep (${err.message}); the container may fail to start, as it mounts that folder.`);
+  }
+  ensureHostRemote(root, { spawn, platform });
   const rebuild = argv[0] === 'rebuild' && (argv.length === 1 || (argv.length === 2 && argv[1] === '--force'));
   const force = rebuild && argv.length === 2;
   const hashFile = path.join(root, HASH_FILE);
@@ -183,7 +258,7 @@ export function main(argv, { root, env, spawn = spawnSync, platform = process.pl
   let updated = false;
   if (rebuild && !force && updateMode(root) === 'latest') {
     const before = configHash(root);
-    const refreshed = run(refreshArgs(root), 'inherit');
+    const refreshed = run(refreshArgs(root), 'inherit', refreshCwd(root));
     if (refreshed !== 0) {
       log('Could not look up newer versions; nothing was rebuilt. ./adw.sh rebuild --force recreates the container with the current pins.');
       return refreshed;

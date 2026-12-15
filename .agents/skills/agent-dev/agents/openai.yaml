@@ -1,4 +1,4 @@
-# DO NOT EDIT — generated from @strobl_dev/adw@0.45.0
+# DO NOT EDIT — generated from @strobl_dev/adw@0.46.0
 interface:
   display_name: "relax Agent Dev"
   short_description: "Ticket to PR with the superpowers workflow"

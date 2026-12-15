@@ -8,8 +8,8 @@
   "name": "relax-ai",
   "image": "ghcr.io/marxxxx/ai-dev-workflow/base@sha256:deba12d89eaaa250904ac6756aa3365dee05cd5c566ead11a21f737296699bcd",
   "features": {
-    "ghcr.io/marxxxx/ai-dev-workflow/toolstack:1.0.9": {},
-    "ghcr.io/marxxxx/ai-dev-workflow/claude-code:1.0.1": {},
+    "ghcr.io/marxxxx/ai-dev-workflow/toolstack:1.0.14": {},
+    "ghcr.io/marxxxx/ai-dev-workflow/claude-code:1.0.2": {},
     "ghcr.io/marxxxx/ai-dev-workflow/superpowers:1.0.1": {},
     "ghcr.io/marxxxx/ai-dev-workflow/serena:1.0.2": {},
     "ghcr.io/marxxxx/ai-dev-workflow/playwright:1.0.0": {},
@@ -19,7 +19,7 @@
   },
   "remoteUser": "dev",
   "init": true,
-  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
+  "workspaceMount": "",
   "workspaceFolder": "/workspace",
   "containerEnv": {
     "CONTEXT7_API_KEY": "${localEnv:CONTEXT7_API_KEY}",
@@ -43,11 +43,14 @@
     "--shm-size=1g"
   ],
   "mounts": [
+    "source=adw-workspace-${devcontainerId},target=/workspace,type=volume",
     {
       "source": "relax-ai_deps-node-modules",
       "target": "/workspace/node_modules",
       "type": "volume"
     },
-    "source=relax-ai_agent-home,target=/var/lib/adw/legacy-home,type=volume,readonly"
+    "source=relax-ai_agent-home,target=/var/lib/adw/legacy-home,type=volume,readonly",
+    "source=${localWorkspaceFolder}/.git,target=/var/lib/adw/host.git,type=bind,readonly",
+    "source=${localWorkspaceFolder}/.adw/outbox,target=/var/lib/adw/outbox.git,type=bind"
   ]
 }

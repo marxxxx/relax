@@ -1,4 +1,4 @@
-<!-- DO NOT EDIT — generated from @strobl_dev/adw@0.45.0 -->
+<!-- DO NOT EDIT — generated from @strobl_dev/adw@0.46.0 -->
 # Cost Summary
 
 How `agent-dev` totals what one run cost. Nothing is recorded during the run: a run is a **time
