@@ -2,7 +2,7 @@
 name: agent-dev
 description: Implement a relax change end-to-end with the superpowers workflow, optionally starting from a ticket. Use when the user runs /agent-dev or $agent-dev, with or without a ticket id.
 ---
-<!-- DO NOT EDIT — generated from @strobl_dev/adw@0.46.0 -->
+<!-- DO NOT EDIT — generated from @strobl_dev/adw@0.47.0 -->
 # relax Agent Dev
 
 Take one change from request to pull request with the **superpowers** workflow, unmodified. This

@@ -1,4 +1,4 @@
-<!-- DO NOT EDIT — generated from @strobl_dev/adw@0.46.0 -->
+<!-- DO NOT EDIT — generated from @strobl_dev/adw@0.47.0 -->
 # Cost Summary
 
 How `agent-dev` totals what one run cost. Nothing is recorded during the run: a run is a **time
@@ -30,7 +30,9 @@ incomplete.
 ## Report
 
 Sum the kept rows and post one `Cost Summary` comment (see `.agents/includes/ticketing.md`), or
-print it when there is no ticket:
+print it when there is no ticket. ccusage does not read Mistral Vibe sessions: when you run in Vibe,
+post the comment anyway and add a line saying Vibe sessions are not counted, so the numbers do not
+cover this run:
 
 ```markdown
 ## Cost Summary

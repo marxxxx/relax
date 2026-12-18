@@ -2,7 +2,7 @@
 name: adr
 description: "Use when recording an architecture decision for relax as an ADR: a new decision agreed for a change, a decision that replaces an earlier ADR, or a past decision documented retroactively (backfill). Also use when the user runs /adr or $adr."
 ---
-<!-- DO NOT EDIT — generated from @strobl_dev/adw@0.46.0 -->
+<!-- DO NOT EDIT — generated from @strobl_dev/adw@0.47.0 -->
 # relax Architecture Decision Records
 
 An ADR records one architecture decision and *why* it was taken: what the code cannot show. People

@@ -1,4 +1,4 @@
-<!-- DO NOT EDIT — generated from @strobl_dev/adw@0.46.0 -->
+<!-- DO NOT EDIT — generated from @strobl_dev/adw@0.47.0 -->
 # Ticketing: GitHub Issues
 
 Use the `gh` CLI for every ticket operation. Issues live in `marxxxx/relax`.
