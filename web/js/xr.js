@@ -1,5 +1,5 @@
 // VR mode (WebXR) for phone-in-headset viewers (Cardboard): head rotation only, one button (tap).
-// Look at walkable ground for 1.5 s (ring fills) or tap = jump there; look ahead / up + tap = next viewpoint. No post pass in VR (post.js useBuiltIn).
+// Look at walkable ground for 1.5 s (ring fills) or tap = jump there; look ahead / up + tap = next viewpoint; look at your feet for 1.5 s = menu (vrmenu.js). No post pass in VR (post.js useBuiltIn).
 import * as THREE from './three.js';
 import {$,clamp,isMobile} from './util.js';
 import {renderer,scene,camera,rig} from './renderer.js';
@@ -14,6 +14,8 @@ import {FPX,FPZ} from './interior.js';
 import {soundIsOn} from './audio.js';
 import {state} from './state.js';
 import {mkDwell,dwell,disarm} from './dwell.js';
+import {FEET_Y,mkFeet,feet} from './gazemenu.js';
+import {MENU,openMenu,closeMenu,updateMenu,menuTap} from './vrmenu.js';
 
 const EYE=1.62,MAXT=30,FADE=.2;   // 'local' reference space: its origin is the head at session start
 const btn=$('vrBtn');
@@ -72,7 +74,8 @@ let fade=0,fd=0,pend=null;
 const eul=new THREE.Euler();
 const headYaw=()=>eul.setFromQuaternion(camera.quaternion,'YXZ').y;   // head yaw inside the rig
 function go(p,yaw,name){if(fd>0)return;pend={p,yaw,name};fd=1;}
-function arrive(){const {p,yaw,name}=pend;pend=null;player.x=p[0];player.z=p[1];player.y=p[2];
+function fadeTo(fn){if(fd>0)return;pend={fn};fd=1;}   // anything else that should happen at black (ride start / end)
+function arrive(){const {p,yaw,name,fn}=pend;pend=null;if(fn)return fn();player.x=p[0];player.z=p[1];player.y=p[2];
   if(yaw!==undefined)ryaw=yaw-headYaw();   // face the view's subject from wherever the head points now
   if(name)say(name,3);}
 function nextView(){for(let i=0;i<VIEWS.length;i++){vi=(vi+1)%VIEWS.length;const v=VIEWS[vi],p=spot(v[1],v[2],v[5]||0);
@@ -90,6 +93,8 @@ function gaze(){camera.getWorldPosition(eye);camera.getWorldDirection(dir);
   hit.set(eye.x+dir.x*t,0,eye.z+dir.z*t);hit.y=floorAt(hit.x,hit.z,player.y);
   return okAt(hit.x,hit.z,hit.y)?1:2;}
 export function onSelect(){if(fd)return;   // also the debug handle's vrTap()
+  if(MENU.open){menuTap();return;}
+  if(inF)return;   // looking at your feet: neither a jump nor the next viewpoint
   if(aim===1){go([hit.x,hit.z,hit.y]);disarm(dw);}
   else if(aim===0)nextView();}
 
@@ -121,24 +126,33 @@ function adapt(dt){const now=fT||performance.now(),ms=now-lastF;lastF=now;
   if(window.__lichtung?.vrStats&&(msgT<=0||lText.startsWith('fps')))say('fps '+VQ.fps+' · Stufe '+VQ.level,1.2);
   win=nF=nSlow=0;}
 
+// ---------- feet look -> menu: an amber ring at your feet fills (gazemenu.js feet()); while it runs, no teleport ----------
+const ft=mkFeet(),FEET_COL=0xffb347;let inF=false,fYaw=0,menuT=0;
+
 // ---------- per frame (after updateCamera: the rig follows the player) ----------
 export function updateXR(dt){
   if(!state.xr)return;
   if(fd){fade=clamp(fade+fd*dt/FADE,0,1);if(fd>0&&fade>=1){if(pend)arrive();fd=-1;}else if(fd<0&&fade<=0)fd=0;}
   rig.position.set(player.x,player.y+EYE,player.z);rig.rotation.y=ryaw;
   player.yaw=ryaw+headYaw();   // keyboard walking (Bluetooth) follows the gaze
-  if(fd)camera.getWorldDirection(dir);   // no gaze() during the fade, but the disarmed dwell still tracks the head
-  aim=fd?0:gaze();
+  camera.getWorldPosition(eye);camera.getWorldDirection(dir);   // also during the fade: the disarmed dwell still tracks the head
+  const f0=inF;inF=!fd&&dir.y<FEET_Y;if(inF&&!f0)fYaw=headYaw();
+  if(feet(ft,fd?0:dir.y,dt)){if(MENU.open)closeMenu();else{openMenu(fYaw);msgT=0;}inF=false;}
+  menuT=fd?0:updateMenu(dt,eye,dir);
+  aim=fd||MENU.open?0:gaze();
+  if(inF&&!aim)hit.copy(eye).addScaledVector(dir,2);   // feet look high above the ground (riding a bird): the ring floats 2 m ahead
+  const fa=inF?1:aim;if(inF)aim=0;
   // no dwell while walking (keyboard) or reading the label (2.2 m ahead, .45 m down ≈ pitch -.2): neither is an intent to jump
   const mv=Math.abs(player.x-px)+Math.abs(player.z-pz)>1e-4,ly=player.yaw-lYaw;px=player.x;pz=player.z;
   const onL=label.visible&&Math.abs(Math.atan2(Math.sin(ly),Math.cos(ly)))<.4&&Math.abs(Math.asin(dir.y)+.2)<.13;
   if(dwell(dw,aim===1&&!mv&&!onL,dir,dt))go([hit.x,hit.z,hit.y]);
-  ring.visible=aim>0;fill.visible=aim===1&&dw.p>0;
-  if(aim){ring.position.set(hit.x,hit.y+.04,hit.z);ring.scale.setScalar(1+eye.distanceTo(hit)*.04);
-    ring.material.color.setHex(aim===1?0xffffff:0xff6a55);ring.material.opacity=aim===1?(fill.visible?.35:.85):.5;}
-  if(fill.visible){fill.position.copy(ring.position);fill.scale.copy(ring.scale);fill.rotation.y=Math.atan2(-dw.a.x,-dw.a.z);fill.material.uniforms.uP.value=dw.p;}
+  ring.visible=fa>0;fill.visible=inF?ft.p>0:aim===1&&dw.p>0;
+  if(fa){ring.position.set(hit.x,hit.y+.04,hit.z);ring.scale.setScalar(1+eye.distanceTo(hit)*.04);
+    ring.material.color.setHex(inF?FEET_COL:aim===1?0xffffff:0xff6a55);ring.material.opacity=inF||aim===1?(fill.visible?.35:.85):.5;}
+  if(fill.visible){const a=inF?dir:dw.a;fill.position.copy(ring.position);fill.scale.copy(ring.scale);fill.rotation.y=Math.atan2(-a.x,-a.z);
+    fill.material.uniforms.uP.value=inF?ft.p:dw.p;fill.material.uniforms.uCol.value.setHex(inF?FEET_COL:0xffffff);}
   veil.visible=fade>0;veil.material.opacity=fade;
-  dotD+=((aim?eye.distanceTo(hit):8)-dotD)*Math.min(1,dt*10);dot.position.z=-dotD;dot.scale.setScalar(dotD);
+  dotD+=((menuT||(fa?eye.distanceTo(hit):8))-dotD)*Math.min(1,dt*10);dot.position.z=-dotD;dot.scale.setScalar(dotD);
   msgT-=dt;label.visible=msgT>0;dot.visible=true;
   if(label.visible){const hy=ryaw+headYaw(),dy=Math.atan2(Math.sin(hy-lYaw),Math.cos(hy-lYaw));camera.getWorldPosition(eye);
     if(lSnap){lSnap=false;lYaw=hy;}else{if(Math.abs(dy)>.45)lFollow=true;if(lFollow){lYaw+=dy*Math.min(1,dt*3);if(Math.abs(dy)<.05)lFollow=false;}}
@@ -151,12 +165,13 @@ function enter(){
   if(state.mode!=='fp')setMode('fp');state.rider=null;state.watch=null;
   ryaw=player.yaw;rig.add(camera);camera.position.set(0,0,0);camera.rotation.set(0,0,0);
   state.xr=true;useBuiltIn(true);renderer.compile(scene,camera);   // all programs now, not as hitches in the headset
-  fade=1;fd=-1;say('Boden anschauen: Ring füllt sich → Sprung\nGeradeaus schauen + tippen: nächster Ort',8);
+  fade=1;fd=-1;say('Boden anschauen: Sprung · Füße anschauen: Menü\nGeradeaus schauen + tippen: nächster Ort',8);
   lastF=fT||performance.now();ivs.length=0;per=1000/60;hold=2;win=nF=nSlow=slowW=cleanW=0;downT=blockT=0;blockL=-1;VQ.set(0);
   btn.textContent='VR beenden';}
 function leave(){
   player.yaw=ryaw+headYaw();player.pitch=0;rig.remove(camera);
   state.xr=false;session=null;useBuiltIn(false);renderer.xr.enabled=false;VQ.set(0);
+  closeMenu();Object.assign(ft,mkFeet());inF=false;
   for(const m of [dot,ring,fill,veil,label])m.visible=false;fade=fd=0;pend=null;msgT=0;Object.assign(dw,mkDwell());   // msgT: a message still running would keep the old label spot on re-entry
   btn.textContent='VR';dispatchEvent(new Event('resize'));}
 export function vrSim(on){if(on&&!state.xr)enter();else if(!on&&state.xr&&!session)leave();}   // debug handle: VR mode without a WebXR session (set camera.rotation = the head pose)
