@@ -25,6 +25,7 @@ const VIEWS=[
   ['Lagerfeuer',3,9.8,FIRE.x,FIRE.z],
   ['Seeufer',LAKE.x-12,LAKE.z+12,LAKE.x+6,LAKE.z-6],
   ['Gipfel',SUMMITS[0][0],SUMMITS[0][1],0,0],
+  ['Jurten am Fluss',507,13.5,478,40],   // west bank of the main river beside the yurt camp (valley.js CAMP): river left, yurts right; a spot clear of the tall plain grass
   ['Klippe',coastEdge(-6)+4,-6,coastEdge(-6)-100,-6],
   ['Strand',GULLY[4][0]-4,GULLY[4][1],-300,GULLY[4][1]],
   ['Balkon',(BALC.x0+BALC.x1)/2,0,-100,0,UF],
@@ -158,6 +159,7 @@ function leave(){
   state.xr=false;session=null;useBuiltIn(false);renderer.xr.enabled=false;VQ.set(0);
   for(const m of [dot,ring,fill,veil,label])m.visible=false;fade=fd=0;pend=null;msgT=0;Object.assign(dw,mkDwell());   // msgT: a message still running would keep the old label spot on re-entry
   btn.textContent='VR';dispatchEvent(new Event('resize'));}
+export function vrSim(on){if(on&&!state.xr)enter();else if(!on&&state.xr&&!session)leave();}   // debug handle: VR mode without a WebXR session (set camera.rotation = the head pose)
 renderer.xr.addEventListener('sessionstart',enter);
 renderer.xr.addEventListener('sessionend',leave);
 
