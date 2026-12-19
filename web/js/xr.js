@@ -6,16 +6,17 @@ import {renderer,scene,camera,rig} from './renderer.js';
 import {skyU} from './sky.js';
 import {grassMat} from './grass.js';
 import {useBuiltIn} from './post.js';
-import {player,setMode} from './controls.js';
+import {player,setMode,vrIn,rideCtl} from './controls.js';
+import {rideKind,kindOn} from './animals.js';
 import {blocked,floorAt} from './collision.js';
-import {SEA,FIRE,LAKE,GULLY,SUMMITS,coastEdge} from './world.js';
+import {SEA,FIRE,LAKE,GULLY,SUMMITS,coastEdge,heightAt} from './world.js';
 import {BALC,UF} from './house.js';
 import {FPX,FPZ} from './interior.js';
 import {soundIsOn} from './audio.js';
 import {state} from './state.js';
 import {mkDwell,dwell,disarm} from './dwell.js';
 import {FEET_Y,mkFeet,feet} from './gazemenu.js';
-import {MENU,openMenu,closeMenu,updateMenu,menuTap} from './vrmenu.js';
+import {MENU,openMenu,closeMenu,updateMenu,menuTap,menuHooks} from './vrmenu.js';
 
 const EYE=1.62,MAXT=30,FADE=.2;   // 'local' reference space: its origin is the head at session start
 const btn=$('vrBtn');
@@ -84,17 +85,18 @@ function nextView(){for(let i=0;i<VIEWS.length;i++){vi=(vi+1)%VIEWS.length;const
 // ---------- gaze ray against the floor (terrain, storeys) ----------
 const eye=new THREE.Vector3(),dir=new THREE.Vector3(),hit=new THREE.Vector3();
 let aim=0;   // 0 nothing (sky / far), 1 free ground, 2 ground but not walkable
-function gaze(){camera.getWorldPosition(eye);camera.getWorldDirection(dir);
+function gaze(y0=player.y){camera.getWorldPosition(eye);camera.getWorldDirection(dir);   // y0: storey hint for floorAt
   if(dir.y>-.06)return 0;
-  const fl=t=>eye.y+dir.y*t-floorAt(eye.x+dir.x*t,eye.z+dir.z*t,player.y);
+  const fl=t=>eye.y+dir.y*t-floorAt(eye.x+dir.x*t,eye.z+dir.z*t,y0);
   let a=0,t=.3;
   while(fl(t)>0){a=t;t+=.25+t*.05;if(t>MAXT)return 0;}
   for(let i=0;i<6;i++){const m=(a+t)/2;if(fl(m)>0)a=m;else t=m;}
-  hit.set(eye.x+dir.x*t,0,eye.z+dir.z*t);hit.y=floorAt(hit.x,hit.z,player.y);
+  hit.set(eye.x+dir.x*t,0,eye.z+dir.z*t);hit.y=floorAt(hit.x,hit.z,y0);
   return okAt(hit.x,hit.z,hit.y)?1:2;}
 export function onSelect(){if(fd)return;   // also the debug handle's vrTap()
   if(MENU.open){menuTap();return;}
   if(inF)return;   // looking at your feet: neither a jump nor the next viewpoint
+  if(state.rider){rideTap();return;}
   if(aim===1){go([hit.x,hit.z,hit.y]);disarm(dw);}
   else if(aim===0)nextView();}
 
@@ -129,17 +131,60 @@ function adapt(dt){const now=fT||performance.now(),ms=now-lastF;lastF=now;
 // ---------- feet look -> menu: an amber ring at your feet fills (gazemenu.js feet()); while it runs, no teleport ----------
 const ft=mkFeet(),FEET_COL=0xffb347;let inF=false,fYaw=0,menuT=0;
 
+// ---------- riding by gaze: the animal heads where you look, the rig sits at its eye (its yaw never follows the animal) ----------
+// not a standing fox/deer: its eye sits ahead of its pivot, turning on the spot would swing the view with every look around.
+// Tap: fox/deer stehen → gehen → rennen, bird/gull fast flight, dolphin leap. Input reaches animals.js through vrIn (moveAxes) and rideCtl.
+const STANCE=['stehen','gehen','rennen'],HOW={land:'Blick lenkt · Tippen: stehen / gehen / rennen',fly:'Blick lenkt · Tippen: schneller',swim:'Blick lenkt · Tippen: Sprung'};
+const DEAD=10*Math.PI/180,TURN=1.2,eyeP=new THREE.Vector3(),lastE=new THREE.Vector3();
+let stance=0,fast=false,steer=false,rideA=null,ry=0,spd=0,ex=0,ez=0;
+const kindOf=a=>a.home?'land':a.kind==='dolphin'?'swim':'fly';
+function eyeOf(a){const an=a.anchor||a.g;an.updateWorldMatrix(true,false);return eyeP.copy(a.eyeOff).applyMatrix4(an.matrixWorld);}
+function rideStart(){const a=rideA=state.rider,e=eyeOf(a);stance=0;fast=false;steer=false;rideCtl.pitch=0;vrIn.on=true;vrIn.f=0;vrIn.run=false;
+  ry=kindOf(a)==='swim'?SEA+.12:e.y;ex=e.x;ez=e.z;lastE.copy(e);spd=0;disarm(dw);}
+function rideEnd(){rideA=null;vrIn.on=false;vrIn.f=0;vrIn.run=false;vig.visible=false;disarm(dw);}
+// nearest walkable ground: rings of 3 m out to 150 m (dolphins swim 30–50 m off the beach, birds fly anywhere), then spot() for the exact place
+function footAt(p){for(let r=0;r<=150;r+=3){const n=Math.max(1,Math.ceil(6.283*r/3));
+  for(let k=0;k<n;k++){const a=k/n*6.283,x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r,y=floorAt(x,z);
+    if(okAt(x,z,y)){const s=spot(x,z,y)||[x,z,y];player.x=s[0];player.z=s[1];player.y=s[2];return;}}}
+  player.x=0;player.z=8.5;player.y=floorAt(0,8.5);}   // nothing walkable in reach: the porch
+menuHooks.riding=()=>state.rider?state.rider.kind:null;menuHooks.kindOn=kindOn;
+menuHooks.ride=id=>fadeTo(()=>{rideKind(id);if(!state.rider)return;rideStart();say(HOW[kindOf(state.rider)],4);});
+menuHooks.dismount=()=>fadeTo(()=>{if(state.rider)footAt(eyeOf(state.rider));state.rider=null;rideEnd();});
+function rideTap(){const k=kindOf(state.rider);
+  if(k==='land'){stance=(stance+1)%3;say(STANCE[stance],1.2);}
+  else if(k==='fly'){fast=!fast;say(fast?'schnell':'gemächlich',1.2);}
+  else rideCtl.jump=true;}
+// comfort: edges dim with the ridden animal's speed (a head-locked radial gradient in front of the eyes)
+const vc=document.createElement('canvas');vc.width=vc.height=256;{const g=vc.getContext('2d'),gr=g.createRadialGradient(128,128,52,128,128,128);
+  gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,1)');g.fillStyle=gr;g.fillRect(0,0,256,256);}
+const vig=mk(new THREE.PlaneGeometry(1,1),0xffffff,0,camera);vig.material.map=new THREE.CanvasTexture(vc);vig.position.z=-.3;vig.renderOrder=989;
+// rig at the animal's eye: x/z exact, height smoothed (no gait bob) and never under the ground or the water; the dolphin's eye stays at the surface during a leap
+function rideCam(dt){const r=state.rider,e=eyeOf(r);lastE.copy(e);
+  ry+=((kindOf(r)==='swim'?SEA+.12:e.y)-ry)*Math.min(1,dt*4);ry=Math.max(ry,Math.max(heightAt(e.x,e.z),SEA)+.15);
+  if(dt>0){spd+=(Math.hypot(e.x-ex,e.z-ez)/dt-spd)*Math.min(1,dt*3);ex=e.x;ez=e.z;}
+  rig.position.set(e.x,ry,e.z);vig.visible=spd>.3;vig.material.opacity=.55*clamp(spd/5,0,1);}
+// input for the next updateAnimals: turn toward the gaze yaw (start beyond DEAD, stop within 2°), flight pitch from the head; frozen while the menu is open
+function rideInput(dt){const r=state.rider,k=kindOf(r),free=!MENU.open,moving=k!=='land'||stance>0;
+  const d=Math.atan2(Math.sin(ryaw+headYaw()-Math.PI-r.g.rotation.y),Math.cos(ryaw+headYaw()-Math.PI-r.g.rotation.y));
+  if(Math.abs(d)>DEAD)steer=true;else if(Math.abs(d)<.035)steer=false;
+  if(free&&moving&&steer)rideCtl.turn+=clamp(d*1.5,-TURN,TURN)*dt;
+  if(k==='fly')rideCtl.pitch+=((free?clamp(Math.asin(clamp(dir.y,-1,1)),-.6,.6):0)-rideCtl.pitch)*Math.min(1,dt*3);
+  vrIn.f=k==='swim'?1:k==='land'&&free&&stance>0?1:0;vrIn.run=k==='land'?stance===2:k==='fly'&&fast;}
+
 // ---------- per frame (after updateCamera: the rig follows the player) ----------
 export function updateXR(dt){
   if(!state.xr)return;
   if(fd){fade=clamp(fade+fd*dt/FADE,0,1);if(fd>0&&fade>=1){if(pend)arrive();fd=-1;}else if(fd<0&&fade<=0)fd=0;}
-  rig.position.set(player.x,player.y+EYE,player.z);rig.rotation.y=ryaw;
+  if(rideA&&state.rider!==rideA){if(state.rider)rideStart();else{footAt(lastE);rideEnd();}}   // the ridden animal vanished (slider, gulls in a storm): on foot near it
+  const rd=state.rider;
+  if(rd)rideCam(dt);else rig.position.set(player.x,player.y+EYE,player.z);rig.rotation.y=ryaw;
   player.yaw=ryaw+headYaw();   // keyboard walking (Bluetooth) follows the gaze
   camera.getWorldPosition(eye);camera.getWorldDirection(dir);   // also during the fade: the disarmed dwell still tracks the head
   const f0=inF;inF=!fd&&dir.y<FEET_Y;if(inF&&!f0)fYaw=headYaw();
   if(feet(ft,fd?0:dir.y,dt)){if(MENU.open)closeMenu();else{openMenu(fYaw);msgT=0;}inF=false;}
   menuT=fd?0:updateMenu(dt,eye,dir);
-  aim=fd||MENU.open?0:gaze();
+  if(rd)rideInput(dt);
+  aim=fd||MENU.open||(rd&&!inF)?0:gaze(rd?rd.g.position.y:player.y);   // riding: the ground only matters for the feet ring
   if(inF&&!aim)hit.copy(eye).addScaledVector(dir,2);   // feet look high above the ground (riding a bird): the ring floats 2 m ahead
   const fa=inF?1:aim;if(inF)aim=0;
   // no dwell while walking (keyboard) or reading the label (2.2 m ahead, .45 m down ≈ pitch -.2): neither is an intent to jump
@@ -162,16 +207,17 @@ export function updateXR(dt){
 
 // ---------- session ----------
 function enter(){
-  if(state.mode!=='fp')setMode('fp');state.rider=null;state.watch=null;
-  ryaw=player.yaw;rig.add(camera);camera.position.set(0,0,0);camera.rotation.set(0,0,0);
+  if(state.mode!=='fp')setMode('fp');state.watch=null;   // a ride on the desktop goes on in VR
+  ryaw=state.rider?state.rider.g.rotation.y+Math.PI:player.yaw;rig.add(camera);camera.position.set(0,0,0);camera.rotation.set(0,0,0);
   state.xr=true;useBuiltIn(true);renderer.compile(scene,camera);   // all programs now, not as hitches in the headset
   fade=1;fd=-1;say('Boden anschauen: Sprung · Füße anschauen: Menü\nGeradeaus schauen + tippen: nächster Ort',8);
   lastF=fT||performance.now();ivs.length=0;per=1000/60;hold=2;win=nF=nSlow=slowW=cleanW=0;downT=blockT=0;blockL=-1;VQ.set(0);
+  if(state.rider)rideStart();
   btn.textContent='VR beenden';}
 function leave(){
   player.yaw=ryaw+headYaw();player.pitch=0;rig.remove(camera);
   state.xr=false;session=null;useBuiltIn(false);renderer.xr.enabled=false;VQ.set(0);
-  closeMenu();Object.assign(ft,mkFeet());inF=false;
+  closeMenu();Object.assign(ft,mkFeet());inF=false;rideA=null;vrIn.on=false;vig.visible=false;   // a ride goes on with the desktop ride camera
   for(const m of [dot,ring,fill,veil,label])m.visible=false;fade=fd=0;pend=null;msgT=0;Object.assign(dw,mkDwell());   // msgT: a message still running would keep the old label spot on re-entry
   btn.textContent='VR';dispatchEvent(new Event('resize'));}
 export function vrSim(on){if(on&&!state.xr)enter();else if(!on&&state.xr&&!session)leave();}   // debug handle: VR mode without a WebXR session (set camera.rotation = the head pose)

@@ -28,7 +28,9 @@ const camP=new THREE.Vector3();
 const keys={};let joyX=0,joyY=0;
 // ride input: drag turns the animal (turn, consumed by animals.js) and tilts the view / flight pitch; tap = jump
 export const rideCtl={turn:0,pitch:0,jump:false};
+export const vrIn={on:false,f:0,run:false};   // VR ride input (xr.js: gaze + tap), replaces keys/joystick while riding in VR
 export function moveAxes(){
+  if(state.xr&&state.rider&&vrIn.on)return {f:vrIn.f,r:0,run:vrIn.run,up:0};
   let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joyY,r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joyX;
   const m=Math.hypot(f,r);if(m>1){f/=m;r/=m;}
   return {f,r,run:!!(keys.ShiftLeft||keys.ShiftRight)||Math.hypot(joyX,joyY)>.95,up:(keys.Space||keys.KeyE?1:0)-(keys.KeyQ||keys.KeyC?1:0)};}
@@ -121,7 +123,7 @@ export function updateCamera(dt){
   if(state.mode==='fp'){
     if(joy.style.display!=='')joy.style.display='';
     if(state.xr)drop.on=false;   // VR: no drop, no bob, no shake — the rig follows the player (xr.js), keys walk along the gaze
-    if(state.rider&&!state.xr){   // ride view: camera glued to the animal's head, the animal is steered in animals.js
+    if(state.rider){if(!state.xr){   // ride view: camera glued to the animal's head, the animal is steered in animals.js (VR: xr.js carries the rig to its eye)
       const r=state.rider,an=r.anchor||r.g,fly=r.kind==='bird'||r.kind==='gull';
       an.updateWorldMatrix(true,false);
       camP.set(r.eyeOff.x,r.eyeOff.y,r.eyeOff.z).applyMatrix4(an.matrixWorld);
@@ -129,7 +131,7 @@ export function updateCamera(dt){
       const bp=-(an.rotation.x||0)*(r.kind==='dolphin'&&!r.jump?.3:1);   // swim bob only lightly tilts the view
       camera.rotation.set(fly?rideCtl.pitch:clamp(bp-.03+rideCtl.pitch,-1.3,1.3),r.g.rotation.y+Math.PI,0);
       camera.position.copy(camP);target.copy(camP);
-    }else{
+    }}else{
     if(!drop.on&&openLake(player.x,player.z)){   // the ice thawed under you: back to the nearest shore
       const g=findGround(player.x,player.z);player.x=g[0];player.z=g[1];player.y=floorAt(g[0],g[1]);
       const h=$('hint');h.textContent='Das Eis taut – zurück ans Ufer';h.classList.remove('gone');setTimeout(hideHint,4000);}
