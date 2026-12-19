@@ -2,17 +2,19 @@
 // Imported LAST in main.js, so the seeded rnd() layout of the rest of the world is unchanged.
 import * as THREE from './three.js';
 import {isMobile,rnd,hash,smooth,clamp,chunkInstances} from './util.js';
-import {SEA,coastEdge,RIVERS,FAR_TRAIL,riverDist,riverAt,riverNear,heightAt,pathDist,sinkBy,settle} from './world.js';
+import {SEA,coastEdge,RIVERS,FAR_TRAIL,riverDist,riverAt,riverNear,heightAt,meshHeight,pathDist,sinkBy,settle} from './world.js';
 import {scene} from './renderer.js';
 import {LI} from './lights.js';
 import {std,weatherize,WU,WATER_NOISE,WATER_TAIL} from './materials.js';
-import {CIRCLES} from './collision.js';
+import {CIRCLES,addRoom} from './collision.js';
 import {add} from './cabin.js';
 import {canvasTex} from './textures.js';
 import {treeCrown,treeTrunk,treeCrownMat} from './trees.js';
 import {grassBlade,grassMat} from './grass.js';
 import {addEmitter} from './effects.js';
 import {state,cur} from './state.js';
+import {FUR_BROWN,FUR_CREAM,FUR_GREY} from './interior.js';
+import {CRACKLE} from './audio.js';
 
 export const CAMP={x:468,z:16};
 const nearWater=(x,z,m)=>{const r=riverAt(x,z);return r[0]<r[3]+m;};   // inside a river or on its bank
@@ -27,23 +29,108 @@ const latticeTex=canvasTex(128,128,(g,w,h)=>{   // wooden lattice wall
 latticeTex.wrapS=latticeTex.wrapT=THREE.RepeatWrapping;
 const yurtWallMat=weatherize(std(0xffffff,{map:latticeTex,side:THREE.DoubleSide}),'yurt');
 const yurtRoofMat=weatherize(std(0xcfc8b6,{roughness:1}),'yurt');
-function yurt(x,z){
+const stoneMat=std(0x7d7a74,{flatShading:true}),charMat=std(0x3b2a1e);   // fire pits and the yurt hearth
+const DOOR_G=1.06/3;   // the open yurt's doorway: angle of the gap in the wall (door at local +z = theta 0 of three's cylinder)
+function yurt(x,z,open){
   const y=heightAt(x,z),g=new THREE.Group();g.position.set(x,y,z);
   g.rotation.y=Math.atan2(CAMP.x-x,CAMP.z-z);   // door faces the camp center
   scene.add(g);
-  add(new THREE.CylinderGeometry(3,3,2.2,24,1,true),yurtWallMat,0,1.1,0,g);       // lattice wall
+  if(!open)add(new THREE.CylinderGeometry(3,3,2.2,24,1,true),yurtWallMat,0,1.1,0,g);       // lattice wall
+  else{add(new THREE.CylinderGeometry(3,3,2.2,24,1,true,DOOR_G/2,6.283-DOOR_G),yurtWallMat,0,1.1,0,g);   // with the doorway cut out
+    add(new THREE.CylinderGeometry(3,3,.36,3,1,true,-DOOR_G/2,DOOR_G),yurtWallMat,0,2.02,0,g);}            // above the lintel
   add(new THREE.ConeGeometry(3.7,2.4,24,1,true),yurtRoofMat,0,3.4,0,g);            // felt roof
   add(new THREE.CylinderGeometry(.34,.34,.55,12),std(0x8a6f4d),0,4.75,0,g);         // crown ring (toono)
-  add(new THREE.BoxGeometry(.95,1.75,.09),std(0x5a3d24),0,.88,3.03,g);             // door
-  CIRCLES.push([x,z,3.3]);
-  return {g,x,y,z};}
+  if(!open){add(new THREE.BoxGeometry(.95,1.75,.09),std(0x5a3d24),0,.88,3.03,g);    // door
+    CIRCLES.push([x,z,3.3]);}
+  return {g,x,y,z,ry:g.rotation.y};}
 const yurts=[];
 for(let k=0;k<6;k++){
   for(let t=0;t<24;t++){
     const a=rnd()*6.283,rr=11+rnd()*9,x=CAMP.x+Math.cos(a)*rr,z=CAMP.z+Math.sin(a)*rr;
     if(riverDist(x,z)<24||pathDist(x,z)<5.5||Math.hypot(x,z)>700)continue;
-    yurts.push(yurt(x,z));break;}}
+    yurts.push(yurt(x,z,!yurts.length));break;}}   // the first one (smoke from its crown) is open: interior below
 if(yurts.length>=2){addEmitter('smoke',yurts[0].x,yurts[0].y+5.1,yurts[0].z);addEmitter('smoke',yurts[1].x,yurts[1].y+5.1,yurts[1].z);}
+
+// ---------- the open yurt: a room around a fire (no rnd(): stones by hash, the rest fixed) ----------
+// local frame of the yurt group: door at +z, the fire under the crown; furniture placed by angle th from the door and radius rho
+const patTex=(base,a,b,band)=>canvasTex(256,256,(g,w,h)=>{g.fillStyle=base;g.fillRect(0,0,w,h);
+  g.globalAlpha=.07;for(let i=0;i<900;i++){g.fillStyle=Math.random()<.5?'#000':'#fff';g.fillRect(Math.random()*w,Math.random()*h,2,2);}g.globalAlpha=1;
+  const key=(y0,s,c)=>{g.strokeStyle=c;g.lineWidth=s*.22;g.beginPath();   // meander band
+    for(let x=0;x<w;x+=s*2){g.moveTo(x,y0+s);g.lineTo(x,y0);g.lineTo(x+s*1.5,y0);g.lineTo(x+s*1.5,y0+s*.6);g.lineTo(x+s*.6,y0+s*.6);g.lineTo(x+s*.6,y0+s*.3);g.moveTo(x+s*1.5,y0+s);g.lineTo(x+s*2,y0+s);}g.stroke();};
+  if(band){g.fillStyle=a;g.fillRect(0,h*.42,w,h*.2);key(h*.45,h*.13,b);}
+  else{g.fillStyle=a;g.fillRect(8,8,w-16,h-16);g.fillStyle=base;g.fillRect(30,30,w-60,h-60);key(12,20,b);key(h-32,20,b);
+    g.fillStyle=b;g.beginPath();g.arc(w/2,h/2,46,0,7);g.fill();g.fillStyle=a;g.beginPath();g.arc(w/2,h/2,30,0,7);g.fill();
+    g.fillStyle=base;for(let i=0;i<4;i++){g.beginPath();g.arc(w/2+Math.cos(i*1.571)*30,h/2+Math.sin(i*1.571)*30,10,0,7);g.fill();}}});
+const linTex=patTex('#cdb48c','#9b2f22','#e0a43a',true);linTex.wrapS=THREE.RepeatWrapping;linTex.repeat.set(7,1);
+const rugTex=patTex('#7d2219','#c7862c','#e8d6a8',false),rug2Tex=patTex('#26384f','#b8452a','#e2c48a',false);
+const paintTex=patTex('#c8551e','#8f2418','#f0c050',false);
+export const YURT=(()=>{
+  const Y=yurts[0],g=Y.g,c=Math.cos(Y.ry),s=Math.sin(Y.ry),W=(lx,lz)=>[Y.x+lx*c+lz*s,Y.z-lx*s+lz*c];
+  let fy=-99;for(let dx=-3;dx<=3;dx+=.5)for(let dz=-3;dz<=3;dz+=.5)if(dx*dx+dz*dz<=9)fy=Math.max(fy,heightAt(Y.x+dx,Y.z+dz),meshHeight(Y.x+dx,Y.z+dz));
+  fy+=.04;const fl=fy-Y.y;   // felt floor just above the highest ground inside (world / local)
+  const ia=(geo,mat,x,y,z,rot=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,fl+y,z);m.rotation.y=rot;m.receiveShadow=true;g.add(m);return m;};
+  const at=(th,rho)=>[Math.sin(th)*rho,Math.cos(th)*rho];
+  const ring=(lx,lz,r)=>{const p=W(lx,lz);CIRCLES.push([p[0],p[1],r]);};
+  const felt=std(0xb79c74,{roughness:1}),wood=std(0x6b4a2c),paint=std(0xffffff,{map:paintTex}),red=std(0xa8321f),orange=std(0xd06a24);
+  // shell inside: felt lining with an ornament band (doorway left open), roof lining with rafters, crown ring
+  ia(new THREE.CylinderGeometry(2.95,2.95,2.64-fl,32,1,true,DOOR_G/2+.02,6.283-DOOR_G-.04),std(0xffffff,{map:linTex,side:THREE.BackSide,roughness:1}),0,(2.64-fl)/2,0).castShadow=true;   // up to the roof
+  ia(new THREE.CylinderGeometry(2.95,2.95,.8,4,1,true,-DOOR_G/2-.03,DOOR_G+.06),std(0x9c7443,{side:THREE.BackSide,roughness:1}),0,2.24-fl,0).castShadow=true;   // over the doorway
+  const roofY=rho=>2.2+2.4*(1-rho/3.7);
+  ia(new THREE.ConeGeometry(3.7,2.4,32,1,true),std(0xb89a72,{side:THREE.BackSide,roughness:1}),0,3.4-.07-fl,0).castShadow=true;   // the outer roof is single-sided: it casts no shadow, this lining does
+  {const n=28,raf=new THREE.InstancedMesh(new THREE.CylinderGeometry(.03,.035,1,5),orange,n),M=new THREE.Matrix4(),q=new THREE.Quaternion(),a=new THREE.Vector3(),b=new THREE.Vector3(),d=new THREE.Vector3();
+    for(let i=0;i<n;i++){const th=i/n*6.283;a.set(Math.sin(th)*2.92,roofY(2.92)-.12,Math.cos(th)*2.92);b.set(Math.sin(th)*.46,roofY(.46)-.12,Math.cos(th)*.46);
+      d.subVectors(b,a);q.setFromUnitVectors(UP,d.clone().normalize());M.compose(a.clone().add(b).multiplyScalar(.5),q,S.set(1,d.length(),1));raf.setMatrixAt(i,M);}
+    raf.receiveShadow=true;g.add(raf);}
+  {const t=new THREE.Mesh(new THREE.TorusGeometry(.48,.06,6,24),orange);t.rotation.x=Math.PI/2;t.position.y=roofY(.48)-.12;g.add(t);}
+  // floor: felt and rugs
+  ia(new THREE.CircleGeometry(2.97,40).rotateX(-Math.PI/2),felt,0,0,0);
+  const rug=(th,rho,w,d,tex)=>{const [x,z]=at(th,rho);ia(new THREE.PlaneGeometry(w,d).rotateX(-Math.PI/2),std(0xffffff,{map:tex,roughness:1}),x,.008,z,th);};
+  rug(Math.PI*.5,1.65,1.4,2,rugTex);rug(Math.PI*1.5,1.65,1.4,2,rug2Tex);
+  ia(new THREE.PlaneGeometry(.9,1.25).rotateX(-Math.PI/2),std(0xffffff,{map:rugTex,roughness:1}),0,.01,2.05);   // runner at the door
+  // door: painted frame, the door standing open outward, felt flap rolled up above
+  for(const x of [-.55,.55])ia(new THREE.BoxGeometry(.1,1.82,.12),paint,x,.91-fl,2.98).castShadow=true;
+  {const m=ia(new THREE.BoxGeometry(1.22,.12,.14),paint,0,1.86-fl,2.98);m.castShadow=true;}
+  {const h=new THREE.Group();h.position.set(-.5,0,3.04);h.rotation.y=-1.75;g.add(h);
+    const d=new THREE.Mesh(new THREE.BoxGeometry(.95,1.75,.07),paint);d.position.set(.475,.88,0);d.castShadow=d.receiveShadow=true;h.add(d);
+    const p=W(-.58,3.5);CIRCLES.push([p[0],p[1],.14]);}
+  {const m=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,1.2,10).rotateZ(Math.PI/2),std(0xcfc8b6,{roughness:1}));m.position.set(0,2.0,3.12);m.castShadow=true;g.add(m);}
+  // fire: stone ring, logs, embers
+  for(let i=0;i<12;i++){const a=i/12*6.283,r=.13+hash(i,7.1)*.05,m=ia(new THREE.DodecahedronGeometry(r,0),stoneMat,Math.cos(a)*.52,r*.5,Math.sin(a)*.52);m.rotation.set(hash(i,1.3)*3,hash(i,2.9)*3,0);}
+  for(let i=0;i<3;i++){const l=ia(new THREE.CylinderGeometry(.05,.07,.66,6),charMat,0,.12,0);l.rotation.set(1.25,i*2.1,0);}
+  ia(new THREE.CircleGeometry(.42,16).rotateX(-Math.PI/2),std(0x2a1d14,{emissive:0x5a1a04}),0,.012,0);
+  ring(0,0,.75);
+  // kettle on the stones
+  {const k=new THREE.Group();k.position.set(.42,fl+.2,.3);g.add(k);const m=std(0x3a3632,{roughness:.6,metalness:.4});
+    [[new THREE.CylinderGeometry(.11,.15,.2,12),0,0,0],[new THREE.ConeGeometry(.11,.07,12),0,.135,0],[new THREE.CylinderGeometry(.018,.03,.18,6),.16,.03,0]].forEach(([geo,x,y,z])=>{const q=new THREE.Mesh(geo,m);q.position.set(x,y,z);k.add(q);});
+    k.children[2].rotation.z=-1;const hd=new THREE.Mesh(new THREE.TorusGeometry(.1,.008,4,12,Math.PI),m);hd.position.y=.14;k.add(hd);}
+  // beds left and right with furs and cushions
+  const bed=(th,fur,cush)=>{const [lx,lz]=at(th,2.42),b=new THREE.Group();b.position.set(lx,fl,lz);b.rotation.y=th;g.add(b);
+    const box=(w,h,d,mat,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.receiveShadow=true;b.add(m);return m;};
+    box(1.7,.32,.78,paint,0,.16,0);box(1.62,.1,.72,std(0xffffff,{map:fur,roughness:1}),0,.37,0);
+    box(1.7,.42,.06,paint,0,.55,.39);   // backboard against the wall
+    cush.forEach((col,i)=>{const m=box(.42,.14,.3,std(col,{roughness:1}),-.5+i*.5,.49,.22);m.rotation.x=-.5;});
+    for(const t of [-.6,0,.6]){const p=W(lx+Math.cos(th)*t,lz-Math.sin(th)*t);CIRCLES.push([p[0],p[1],.4]);}};
+  bed(Math.PI*.5,FUR_BROWN,[0xa8321f,0xd8a23a]);bed(Math.PI*1.5,FUR_CREAM,[0x2f4f7a,0xa8321f,0xd8a23a]);
+  // painted chest at the back, with a wall hanging above
+  {const [lx,lz]=at(Math.PI,2.55),[hx,hz]=at(Math.PI,2.86);ia(new THREE.BoxGeometry(1.1,.62,.5),paint,lx,.31,lz,Math.PI);
+    ia(new THREE.CylinderGeometry(.1,.07,.06,12),orange,lx-.3,.65,lz);ia(new THREE.CylinderGeometry(.03,.03,.14,8),std(0xf2e6c8),lx+.25,.69,lz);
+    ia(new THREE.PlaneGeometry(1.3,.9),std(0xffffff,{map:rug2Tex,roughness:1,side:THREE.DoubleSide}),hx,1.45,hz);
+    for(const t of [-.4,.4]){const p=W(lx+t,lz);CIRCLES.push([p[0],p[1],.32]);}}
+  // low table with teapot and bowls
+  const [tx,tz]=at(Math.PI*1.2,1.55);
+  {ia(new THREE.CylinderGeometry(.42,.42,.05,20),paint,tx,.3,tz);
+    for(let i=0;i<4;i++){const a=i*1.571+.785;ia(new THREE.CylinderGeometry(.03,.03,.28,6),red,tx+Math.cos(a)*.3,.14,tz+Math.sin(a)*.3);}
+    const pot=std(0xe8e0d0,{roughness:.35});ia(new THREE.SphereGeometry(.09,12,8),pot,tx,.41,tz).scale.y=.85;
+    {const sp=ia(new THREE.CylinderGeometry(.012,.022,.11,6),pot,tx+.1,.43,tz);sp.rotation.z=-.9;}
+    for(let i=0;i<3;i++){const a=i*2.1+.5;ia(new THREE.SphereGeometry(.055,10,5,0,6.283,Math.PI/2,Math.PI/2),std(0x3d6aa8,{roughness:.35,side:THREE.DoubleSide}),tx+Math.cos(a)*.24,.38,tz+Math.sin(a)*.24).rotation.x=Math.PI;}
+    ring(tx,tz,.45);}
+  // fire light, flames, crackle
+  const fp=W(0,0),light=new THREE.PointLight(0xff9a48,0,3.8,2);light.castShadow=false;light.position.set(fp[0],fy+.8,fp[1]);scene.add(light);
+  addEmitter('flame',fp[0],fy+.12,fp[1],{dry:true});
+  CRACKLE.push({x:fp[0],y:fy+.5,z:fp[1],r:10,v:.2});
+  addRoom(Y.x,Y.z,2.95,fy,s,c,1.0,4.3);
+  const sp=W(...at(Math.PI*.8,1.5));
+  return {x:Y.x,z:Y.z,floorY:fy,fx:fp[0],fz:fp[1],sx:sp[0],sz:sp[1],light};})();
 
 // ---------- fence around the camp ----------
 const postMat=std(0x5a3d24),ropeMat=new THREE.LineBasicMaterial({color:0x8a7656});
@@ -58,14 +145,13 @@ const postMat=std(0x5a3d24),ropeMat=new THREE.LineBasicMaterial({color:0x8a7656}
   for(let i=0;i<NP;i+=3){const a=i/NP*6.283;CIRCLES.push([CAMP.x+Math.cos(a)*FR,CAMP.z+Math.sin(a)*FR,.14]);}}
 
 // ---------- fire pits; the central one burns (flame + smoke + light) ----------
-const stoneMat=std(0x7d7a74,{flatShading:true}),charMat=std(0x3b2a1e);
 function firePit(x,z,burn){
   const y=heightAt(x,z),g=new THREE.Group();g.position.set(x,y,z);scene.add(g);
   for(let i=0;i<9;i++){const a=i/9*6.283,s=add(new THREE.DodecahedronGeometry(.26+rnd()*.1,0),stoneMat,Math.cos(a)*.95,.12,Math.sin(a)*.95,g);s.rotation.set(rnd()*3,rnd()*3,0);}
   for(let i=0;i<3;i++){const l=add(new THREE.CylinderGeometry(.09,.11,1.1,6),charMat,0,.28,0,g);l.rotation.set(1.1,i*2.1,0);}
   CIRCLES.push([x,z,1.1]);
-  if(burn){addEmitter('flame',x,.3,z);addEmitter('smoke',x,1.5,z);
-    campLight.position.set(x,1.2,z);}
+  if(burn){addEmitter('flame',x,y+.3,z);addEmitter('smoke',x,y+1.5,z);
+    campLight.position.set(x,y+1.2,z);}
   return [x,z];}
 const campLight=new THREE.PointLight(0xff8a3a,2,22,2);campLight.castShadow=false;scene.add(campLight);
 firePit(CAMP.x+4.5,CAMP.z+3,true);
@@ -311,6 +397,7 @@ const _v=new THREE.Vector3(),_c=new THREE.Color();
 export function updateValley(dt,env){
   const fireScale=1-cur.rain*.55;
   campLight.intensity=(1.3+env.night*1.6)*fireScale*(.82+.18*Math.sin(state.T*13)*Math.sin(state.T*7.3+1)+.06*Math.random())*LI;
+  YURT.light.intensity=(1.1+env.night*.9)*(.8+.2*Math.sin(state.T*11.3)*Math.sin(state.T*6.7+2)+.07*Math.random())*LI;   // under a roof: no rain damping
   const {sy,day,cl,golden,sunDir,sunCol,top,hor}=env;
   riverU.uSkyTop.value.copy(top);riverU.uSkyHor.value.copy(hor);
   riverU.uSunDir.value.copy(sy>-.04?sunDir:_v.copy(sunDir).negate());

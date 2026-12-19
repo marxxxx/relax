@@ -6,6 +6,7 @@ import {hearthLight} from './interior.js';
 import {state,cur} from './state.js';
 
 // ---------- audio ----------
+export const CRACKLE=[];   // more fires to crackle near: {x,y,z,r,v} (the yurt fire, valley.js)
 let AC=null,A=null,soundOn=false;
 function initAudio(){
   AC=new (window.AudioContext||window.webkitAudioContext)();
@@ -57,6 +58,7 @@ export function updateAudio(dt,env){
       {const rd=riverDist(cp.x,cp.z),k=clamp(1-(rd-4)/80,0,1);A.riverG.gain.setTargetAtTime(k*k*.3*(1-state.indoor*.7),t,.8);}
       A.cricketG.gain.setTargetAtTime(night*(1-cl*.7)*(1-cur.rain)*(1-Math.max(cur.snow,state.snowCover))*.012,t,1);}
     const fd=cp.distanceTo(FIRE),fv=Math.max(clamp(1-fd/45,0,1)*.22*fireScale*(1-state.indoor*.8),clamp(1-cp.distanceTo(hearthLight.position)/12,0,1)*.2);
-    if(Math.random()<dt*9)crackle(fv);
+    let fw=fv;for(const c of CRACKLE)fw=Math.max(fw,clamp(1-Math.hypot(cp.x-c.x,cp.y-c.y,cp.z-c.z)/c.r,0,1)*c.v);
+    if(Math.random()<dt*9)crackle(fw);
     if(day>.6&&cur.rain<.2&&cur.snow<.3&&Math.random()<dt*.18)chirp(.035*(1-cl*.6));}
 }
