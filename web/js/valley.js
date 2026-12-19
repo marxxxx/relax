@@ -3,7 +3,7 @@
 import * as THREE from './three.js';
 import {isMobile,rnd,hash,smooth,clamp,chunkInstances} from './util.js';
 import {SEA,coastEdge,RIVERS,FAR_TRAIL,riverDist,riverAt,riverNear,heightAt,meshHeight,pathDist,sinkBy,settle} from './world.js';
-import {scene} from './renderer.js';
+import {scene,camera} from './renderer.js';
 import {LI} from './lights.js';
 import {std,weatherize,WU,WATER_NOISE,WATER_TAIL} from './materials.js';
 import {CIRCLES,addRoom} from './collision.js';
@@ -68,28 +68,34 @@ export const YURT=(()=>{
   const Y=yurts[0],g=Y.g,c=Math.cos(Y.ry),s=Math.sin(Y.ry),W=(lx,lz)=>[Y.x+lx*c+lz*s,Y.z-lx*s+lz*c];
   let fy=-99;for(let dx=-3;dx<=3;dx+=.5)for(let dz=-3;dz<=3;dz+=.5)if(dx*dx+dz*dz<=9)fy=Math.max(fy,heightAt(Y.x+dx,Y.z+dz),meshHeight(Y.x+dx,Y.z+dz));
   fy+=.04;const fl=fy-Y.y;   // felt floor just above the highest ground inside (world / local)
-  const ia=(geo,mat,x,y,z,rot=0)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,fl+y,z);m.rotation.y=rot;m.receiveShadow=true;g.add(m);return m;};
+  // the furnishing goes into inner, drawn only near the yurt (updateValley); the shell (linings, door) stays in g
+  const inner=new THREE.Group();g.add(inner);
+  const ia=(geo,mat,x,y,z,rot=0,par=inner)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,fl+y,z);m.rotation.y=rot;m.receiveShadow=true;par.add(m);return m;};
   const at=(th,rho)=>[Math.sin(th)*rho,Math.cos(th)*rho];
   const ring=(lx,lz,r)=>{const p=W(lx,lz);CIRCLES.push([p[0],p[1],r]);};
   const felt=std(0xb79c74,{roughness:1}),wood=std(0x6b4a2c),paint=std(0xffffff,{map:paintTex}),red=std(0xa8321f),orange=std(0xd06a24);
   // shell inside: felt lining with an ornament band (doorway left open), roof lining with rafters, crown ring
-  ia(new THREE.CylinderGeometry(2.95,2.95,2.64-fl,32,1,true,DOOR_G/2+.02,6.283-DOOR_G-.04),std(0xffffff,{map:linTex,side:THREE.BackSide,roughness:1}),0,(2.64-fl)/2,0).castShadow=true;   // up to the roof
-  ia(new THREE.CylinderGeometry(2.95,2.95,.8,4,1,true,-DOOR_G/2-.03,DOOR_G+.06),std(0x9c7443,{side:THREE.BackSide,roughness:1}),0,2.24-fl,0).castShadow=true;   // over the doorway
+  ia(new THREE.CylinderGeometry(2.95,2.95,2.64-fl,32,1,true,DOOR_G/2+.02,6.283-DOOR_G-.04),std(0xffffff,{map:linTex,side:THREE.BackSide,roughness:1}),0,(2.64-fl)/2,0,0,g).castShadow=true;   // up to the roof
+  ia(new THREE.CylinderGeometry(2.95,2.95,.8,4,1,true,-DOOR_G/2-.03,DOOR_G+.06),std(0x9c7443,{side:THREE.BackSide,roughness:1}),0,2.24-fl,0,0,g).castShadow=true;   // over the doorway
   const roofY=rho=>2.2+2.4*(1-rho/3.7);
-  ia(new THREE.ConeGeometry(3.7,2.4,32,1,true),std(0xb89a72,{side:THREE.BackSide,roughness:1}),0,3.4-.07-fl,0).castShadow=true;   // the outer roof is single-sided: it casts no shadow, this lining does
+  ia(new THREE.ConeGeometry(3.7,2.4,32,1,true),std(0xb89a72,{side:THREE.BackSide,roughness:1}),0,3.4-.07-fl,0,0,g).castShadow=true;   // the outer roof is single-sided: it casts no shadow, this lining does
   {const n=28,raf=new THREE.InstancedMesh(new THREE.CylinderGeometry(.03,.035,1,5),orange,n),M=new THREE.Matrix4(),q=new THREE.Quaternion(),a=new THREE.Vector3(),b=new THREE.Vector3(),d=new THREE.Vector3();
     for(let i=0;i<n;i++){const th=i/n*6.283;a.set(Math.sin(th)*2.92,roofY(2.92)-.12,Math.cos(th)*2.92);b.set(Math.sin(th)*.46,roofY(.46)-.12,Math.cos(th)*.46);
       d.subVectors(b,a);q.setFromUnitVectors(UP,d.clone().normalize());M.compose(a.clone().add(b).multiplyScalar(.5),q,S.set(1,d.length(),1));raf.setMatrixAt(i,M);}
-    raf.receiveShadow=true;g.add(raf);}
-  {const t=new THREE.Mesh(new THREE.TorusGeometry(.48,.06,6,24),orange);t.rotation.x=Math.PI/2;t.position.y=roofY(.48)-.12;g.add(t);}
-  // floor: felt and rugs
+    raf.receiveShadow=true;inner.add(raf);}
+  {const t=new THREE.Mesh(new THREE.TorusGeometry(.48,.06,6,24),orange);t.rotation.x=Math.PI/2;t.position.y=roofY(.48)-.12;inner.add(t);}
+  // floor: felt and rugs on a plank platform (on uneven ground the floor lies above the ground at the door: skirt + step)
+  {const lo=Math.min(heightAt(...W(0,3.1)),heightAt(...W(0,-2.9)),heightAt(...W(2.9,0)),heightAt(...W(-2.9,0)))-Y.y-.1;
+    ia(new THREE.CylinderGeometry(2.97,2.97,fl-lo,32,1,true),wood,0,-(fl-lo)/2,0,0,g);
+    const sx=W(0,3.4),rise=fy-heightAt(sx[0],sx[1]);
+    if(rise>.18)ia(new THREE.BoxGeometry(1.05,rise/2,.5),wood,0,-rise*.75,3.3,0,g).castShadow=true;}
   ia(new THREE.CircleGeometry(2.97,40).rotateX(-Math.PI/2),felt,0,0,0);
   const rug=(th,rho,w,d,tex)=>{const [x,z]=at(th,rho);ia(new THREE.PlaneGeometry(w,d).rotateX(-Math.PI/2),std(0xffffff,{map:tex,roughness:1}),x,.008,z,th);};
   rug(Math.PI*.5,1.65,1.4,2,rugTex);rug(Math.PI*1.5,1.65,1.4,2,rug2Tex);
   ia(new THREE.PlaneGeometry(.9,1.25).rotateX(-Math.PI/2),std(0xffffff,{map:rugTex,roughness:1}),0,.01,2.05);   // runner at the door
   // door: painted frame, the door standing open outward, felt flap rolled up above
-  for(const x of [-.55,.55])ia(new THREE.BoxGeometry(.1,1.82,.12),paint,x,.91-fl,2.98).castShadow=true;
-  {const m=ia(new THREE.BoxGeometry(1.22,.12,.14),paint,0,1.86-fl,2.98);m.castShadow=true;}
+  for(const x of [-.55,.55])ia(new THREE.BoxGeometry(.1,1.82,.12),paint,x,.91-fl,2.98,0,g).castShadow=true;
+  {const m=ia(new THREE.BoxGeometry(1.22,.12,.14),paint,0,1.86-fl,2.98,0,g);m.castShadow=true;}
   {const h=new THREE.Group();h.position.set(-.5,0,3.04);h.rotation.y=-1.75;g.add(h);
     const d=new THREE.Mesh(new THREE.BoxGeometry(.95,1.75,.07),paint);d.position.set(.475,.88,0);d.castShadow=d.receiveShadow=true;h.add(d);
     const p=W(-.58,3.5);CIRCLES.push([p[0],p[1],.14]);}
@@ -100,11 +106,11 @@ export const YURT=(()=>{
   ia(new THREE.CircleGeometry(.42,16).rotateX(-Math.PI/2),std(0x2a1d14,{emissive:0x5a1a04}),0,.012,0);
   ring(0,0,.75);
   // kettle on the stones
-  {const k=new THREE.Group();k.position.set(.42,fl+.2,.3);g.add(k);const m=std(0x3a3632,{roughness:.6,metalness:.4});
+  {const k=new THREE.Group();k.position.set(.42,fl+.2,.3);inner.add(k);const m=std(0x3a3632,{roughness:.6,metalness:.4});
     [[new THREE.CylinderGeometry(.11,.15,.2,12),0,0,0],[new THREE.ConeGeometry(.11,.07,12),0,.135,0],[new THREE.CylinderGeometry(.018,.03,.18,6),.16,.03,0]].forEach(([geo,x,y,z])=>{const q=new THREE.Mesh(geo,m);q.position.set(x,y,z);k.add(q);});
     k.children[2].rotation.z=-1;const hd=new THREE.Mesh(new THREE.TorusGeometry(.1,.008,4,12,Math.PI),m);hd.position.y=.14;k.add(hd);}
   // beds left and right with furs and cushions
-  const bed=(th,fur,cush)=>{const [lx,lz]=at(th,2.42),b=new THREE.Group();b.position.set(lx,fl,lz);b.rotation.y=th;g.add(b);
+  const bed=(th,fur,cush)=>{const [lx,lz]=at(th,2.42),b=new THREE.Group();b.position.set(lx,fl,lz);b.rotation.y=th;inner.add(b);
     const box=(w,h,d,mat,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.receiveShadow=true;b.add(m);return m;};
     box(1.7,.32,.78,paint,0,.16,0);box(1.62,.1,.72,std(0xffffff,{map:fur,roughness:1}),0,.37,0);
     box(1.7,.42,.06,paint,0,.55,.39);   // backboard against the wall
@@ -130,7 +136,7 @@ export const YURT=(()=>{
   CRACKLE.push({x:fp[0],y:fy+.5,z:fp[1],r:10,v:.2});
   addRoom(Y.x,Y.z,2.95,fy,s,c,1.0,4.3);
   const sp=W(...at(Math.PI*.8,1.5));
-  return {x:Y.x,z:Y.z,floorY:fy,fx:fp[0],fz:fp[1],sx:sp[0],sz:sp[1],light};})();
+  return {x:Y.x,z:Y.z,floorY:fy,fx:fp[0],fz:fp[1],sx:sp[0],sz:sp[1],light,inner};})();
 
 // ---------- fence around the camp ----------
 const postMat=std(0x5a3d24),ropeMat=new THREE.LineBasicMaterial({color:0x8a7656});
@@ -397,6 +403,7 @@ const _v=new THREE.Vector3(),_c=new THREE.Color();
 export function updateValley(dt,env){
   const fireScale=1-cur.rain*.55;
   campLight.intensity=(1.3+env.night*1.6)*fireScale*(.82+.18*Math.sin(state.T*13)*Math.sin(state.T*7.3+1)+.06*Math.random())*LI;
+  camera.getWorldPosition(_v);YURT.inner.visible=Math.hypot(_v.x-YURT.x,_v.z-YURT.z)<45;   // ~60 small meshes: only near the yurt
   YURT.light.intensity=(1.1+env.night*.9)*(.8+.2*Math.sin(state.T*11.3)*Math.sin(state.T*6.7+2)+.07*Math.random())*LI;   // under a roof: no rain damping
   const {sy,day,cl,golden,sunDir,sunCol,top,hor}=env;
   riverU.uSkyTop.value.copy(top);riverU.uSkyHor.value.copy(hor);

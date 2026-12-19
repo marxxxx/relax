@@ -43,5 +43,15 @@ ok(!C.covered(X,FY+5.3,Z),'not covered above the roof');
 ok(!C.covered(X+3.6,FY+1,Z),'not covered outside the wall');
 ok(C.covered(0,3,0)&&!C.covered(0,6,0),'the cabin roof still covers (below 5.4 m only)');
 
+// a raised floor (the yurt may stand on uneven ground: its felt floor lies on the highest ground inside, up to ~.75 m above the
+// ground at the door): the door crossing is still walkable both ways, the wall still blocks
+{const X2=500,Z2=60,G=W.heightAt(X2,Z2+3.4),FY2=Math.max(W.heightAt(X2,Z2),G)+.7;C.addRoom(X2,Z2,R,FY2,0,1,DW,ROOF);
+  let bad=null;for(let z=Z2+3.9;z>=Z2+1&&bad===null;z-=.05)if(C.tooSteep(X2,z,X2,z-.05,FY2))bad=z;
+  ok(bad===null,`raised floor (+${(FY2-G).toFixed(2)} m): step in through the door${bad!==null?` — too steep at z=${(bad-Z2).toFixed(2)}`:''}`);
+  bad=null;for(let z=Z2+1;z<=Z2+3.9&&bad===null;z+=.05)if(C.tooSteep(X2,z,X2,z+.05,FY2))bad=z;
+  ok(bad===null,`raised floor: step out through the door${bad!==null?` — too steep at z=${(bad-Z2).toFixed(2)}`:''}`);
+  let blk=false;for(let r=3.6;r>=2.4&&!blk;r-=.03)blk=C.blocked(X2,Z2-r,FY2);
+  ok(blk,'raised floor: the back wall still blocks');}
+
 console.log(fails?`${fails} FAILURES`:'ALL OK');
 process.exit(fails?1:0);

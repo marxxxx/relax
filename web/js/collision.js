@@ -25,9 +25,9 @@ function iceAt(x,z){const d=Math.hypot(x-LAKE.x,z-LAKE.z);return state.ice>=ICE_
 // cliffs and ravine walls are too steep to walk
 export function tooSteep(x0,z0,x1,z1,y=0){
   const a=floorAt(x0,z0,y),b=floorAt(x1,z1,y),d=Math.hypot(x1-x0,z1-z0)+1e-6;
+  for(const r of ROOMS)if(Math.hypot(x1-r.x,z1-r.z)<r.r+.8)return false;   // the step over a room's threshold (the floor may lie ~.75 m above the ground at the door); the wall blocks elsewhere
   if(Math.abs(b-a)>.45)return true;                 // no climbing onto / dropping off a storey
   if(Math.abs(x1)<6.5&&z1>-4.5&&z1<6.5)return false;
-  for(const r of ROOMS)if(Math.hypot(x1-r.x,z1-r.z)<r.r+.8)return false;   // the step over a room's threshold
   return b-a>d*1.25||a-b>d*1.6;}
 export function floorAt(x,z,y=0){
   if(x>STAIR.x0&&x<STAIR.x1&&z>STAIR.z0&&z<STAIR.z1&&(x>STAIR.hx||y<2.3))return stairH(x);
