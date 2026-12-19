@@ -17,5 +17,8 @@
   "harnesses": [
     "claude-code",
     "vibe"
-  ]
+  ],
+  "agentDev": {
+    "discardPlan": true
+  }
 }
