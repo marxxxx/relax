@@ -318,4 +318,4 @@ function onKind(k){const v=vis(k);if(!v.length)return;
 syncBtns();
 // for the VR menu (vrmenu.js via xr.js): ride a kind (again = next animal of that kind), and whether any animal of a kind is shown
 export const rideKind=id=>{const k=KINDS.find(k=>k.id===id);if(k)onKind(k);};
-export const kindOn=id=>{const k=KINDS.find(k=>k.id===id);return !!k&&vis(k).length>0;};
+export const kindOn=id=>{for(const a of ALL)if(a.kind===id&&a.g.visible)return true;return false;};   // per frame while the VR menu is open: no allocation

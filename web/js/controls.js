@@ -123,14 +123,15 @@ export function updateCamera(dt){
   if(state.mode==='fp'){
     if(joy.style.display!=='')joy.style.display='';
     if(state.xr)drop.on=false;   // VR: no drop, no bob, no shake — the rig follows the player (xr.js), keys walk along the gaze
-    if(state.rider){if(!state.xr){   // ride view: camera glued to the animal's head, the animal is steered in animals.js (VR: xr.js carries the rig to its eye)
+    if(state.rider){   // ride view: camera glued to the animal's head, the animal is steered in animals.js
       const r=state.rider,an=r.anchor||r.g,fly=r.kind==='bird'||r.kind==='gull';
       an.updateWorldMatrix(true,false);
-      camP.set(r.eyeOff.x,r.eyeOff.y,r.eyeOff.z).applyMatrix4(an.matrixWorld);
+      camP.set(r.eyeOff.x,r.eyeOff.y,r.eyeOff.z).applyMatrix4(an.matrixWorld);target.copy(camP);   // target: sun/shadow centre, saved view (also in VR)
+      if(!state.xr){   // VR: xr.js carries the rig to the eye
       camera.rotation.order='YXZ';
       const bp=-(an.rotation.x||0)*(r.kind==='dolphin'&&!r.jump?.3:1);   // swim bob only lightly tilts the view
       camera.rotation.set(fly?rideCtl.pitch:clamp(bp-.03+rideCtl.pitch,-1.3,1.3),r.g.rotation.y+Math.PI,0);
-      camera.position.copy(camP);target.copy(camP);
+      camera.position.copy(camP);
     }}else{
     if(!drop.on&&openLake(player.x,player.z)){   // the ice thawed under you: back to the nearest shore
       const g=findGround(player.x,player.z);player.x=g[0];player.z=g[1];player.y=floorAt(g[0],g[1]);
@@ -171,5 +172,5 @@ export function updateCamera(dt){
   const gh=Math.max(heightAt(camera.position.x,camera.position.z),SEA)+(state.watch?.35:1.2);if(camera.position.y<gh)camera.position.y=gh;
   camera.lookAt(target);
   }
-  state.indoor+=((state.mode==='fp'&&isInside(player.x,player.z)?1:0)-state.indoor)*Math.min(1,dt*2.5);
+  state.indoor+=((state.mode==='fp'&&(state.rider?isInside(target.x,target.z):isInside(player.x,player.z))?1:0)-state.indoor)*Math.min(1,dt*2.5);
 }

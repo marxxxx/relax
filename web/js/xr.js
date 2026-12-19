@@ -107,7 +107,7 @@ export function onSelect(){if(fd)return;   // also the debug handle's vrTap()
 const SHI=[1,2,2,6],GR=25;let grass=null,shN=0,gT=0;
 function cullGrass(on){if(!grass){grass=[];scene.traverse(o=>{if(o.isInstancedMesh&&o.material===grassMat)grass.push(o);});}
   for(const m of grass){const b=m.boundingSphere;   // world bounds of the cell (chunkInstances)
-    m.visible=!on||Math.hypot(b.center.x-player.x,b.center.z-player.z)-b.radius<GR;}}
+    m.visible=!on||Math.hypot(b.center.x-rig.position.x,b.center.z-rig.position.z)-b.radius<GR;}}   // rig: the eye, also while riding
 export const VQ={level:0,fps:0,set(l){l=clamp(l|0,0,3);VQ.level=l;shN=0;
   renderer.shadowMap.autoUpdate=!(state.xr&&l>0);skyU.uOct.value=l>=2?3:5;cullGrass(l>=2);}};
 let fT=0,lastF=0,per=1000/60,hold=2,win=0,nF=0,nSlow=0,slowW=0,cleanW=0,downT=0,blockL=-1,blockT=0;const ivs=[],RATES=[120,90,72,60].map(r=>1000/r);
@@ -164,7 +164,7 @@ function rideCam(dt){const r=state.rider,e=eyeOf(r);lastE.copy(e);
   if(dt>0){spd+=(Math.hypot(e.x-ex,e.z-ez)/dt-spd)*Math.min(1,dt*3);ex=e.x;ez=e.z;}
   rig.position.set(e.x,ry,e.z);vig.visible=spd>.3;vig.material.opacity=.55*clamp(spd/5,0,1);}
 // input for the next updateAnimals: turn toward the gaze yaw (start beyond DEAD, stop within 2°), flight pitch from the head; frozen while the menu is open
-function rideInput(dt){const r=state.rider,k=kindOf(r),free=!MENU.open,moving=k!=='land'||stance>0;
+function rideInput(dt){const r=state.rider,k=kindOf(r),free=!MENU.open,moving=k==='land'?stance>0:!r.jump;   // a leaping dolphin doesn't consume rideCtl.turn: it would land as one heading jump
   const d=Math.atan2(Math.sin(ryaw+headYaw()-Math.PI-r.g.rotation.y),Math.cos(ryaw+headYaw()-Math.PI-r.g.rotation.y));
   if(Math.abs(d)>DEAD)steer=true;else if(Math.abs(d)<.035)steer=false;
   if(free&&moving&&steer)rideCtl.turn+=clamp(d*1.5,-TURN,TURN)*dt;
@@ -175,14 +175,14 @@ function rideInput(dt){const r=state.rider,k=kindOf(r),free=!MENU.open,moving=k!
 export function updateXR(dt){
   if(!state.xr)return;
   if(fd){fade=clamp(fade+fd*dt/FADE,0,1);if(fd>0&&fade>=1){if(pend)arrive();fd=-1;}else if(fd<0&&fade<=0)fd=0;}
-  if(rideA&&state.rider!==rideA){if(state.rider)rideStart();else{footAt(lastE);rideEnd();}}   // the ridden animal vanished (slider, gulls in a storm): on foot near it
+  if(rideA&&state.rider!==rideA){if(state.rider)rideStart();else{footAt(lastE);rideEnd();fade=1;fd=-1;pend=null;}}   // the ridden animal vanished (slider, gulls in a storm): on foot near it, from black as with Absteigen
   const rd=state.rider;
   if(rd)rideCam(dt);else rig.position.set(player.x,player.y+EYE,player.z);rig.rotation.y=ryaw;
   player.yaw=ryaw+headYaw();   // keyboard walking (Bluetooth) follows the gaze
   camera.getWorldPosition(eye);camera.getWorldDirection(dir);   // also during the fade: the disarmed dwell still tracks the head
   const f0=inF;inF=!fd&&dir.y<FEET_Y;if(inF&&!f0)fYaw=headYaw();
   if(feet(ft,fd?0:dir.y,dt)){if(MENU.open)closeMenu();else{openMenu(fYaw);msgT=0;}inF=false;}
-  menuT=fd?0:updateMenu(dt,eye,dir);
+  const mo=MENU.open;menuT=fd?0:updateMenu(dt,eye,dir);if(mo&&!MENU.open)disarm(dw);   // just closed: no teleport dwell on the ground behind the panel until the head moved
   if(rd)rideInput(dt);
   aim=fd||MENU.open||(rd&&!inF)?0:gaze(rd?rd.g.position.y:player.y);   // riding: the ground only matters for the feet ring
   if(inF&&!aim)hit.copy(eye).addScaledVector(dir,2);   // feet look high above the ground (riding a bird): the ring floats 2 m ahead
