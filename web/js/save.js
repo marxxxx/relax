@@ -3,6 +3,7 @@
 import {$,clamp} from './util.js';
 import {state,W,cur} from './state.js';
 import {viewState,setView} from './controls.js';
+import {thawAway} from './snowpack.js';
 
 const KEY='savegame';
 let last=0,off=false;   // off: "Neu beginnen" cleared the save, don't write it back while reloading
@@ -28,6 +29,7 @@ if(restored){const S=restored,t=S.time||{},w=S.weather||{};
   if(W[w.preset])state.wKey=w.preset;
   Object.assign(cur,W[state.wKey]);state.wet=cur.rain;   // start in the saved weather instead of blending in from 'klar'
   state.snowCover=clamp(Number.isFinite(w.snow)?w.snow:cur.snow,0,1);state.ice=clamp(Number.isFinite(w.ice)?w.ice:cur.snow,0,1);   // before setView: findGround needs the ice
+  thawAway(state,(Date.now()-Date.parse(t.real||S.savedAt))/1000,cur);   // snow and ice went on thawing while the app was closed
   setView(S.player);
   state.savedAt=new Date(S.savedAt);
   const hh=Math.floor(state.hour),mm=Math.floor((state.hour-hh)*60);
