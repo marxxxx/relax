@@ -24,13 +24,14 @@ export const sky=new THREE.Mesh(new THREE.SphereGeometry(1600,48,24),new THREE.S
   void main(){
     vec3 d=normalize(vDir);
     float y=d.y;
-    vec3 col=mix(uHor,uTop,pow(clamp(y,0.0,1.0),0.5));
+    vec3 col=mix(uHor,uTop,1.0-exp(-max(y,0.0)*5.0));   // pale band low over the horizon, deep blue above (linear mix: a slower curve washes the whole sky out)
     col=mix(col,uHor*0.8,smoothstep(0.0,-0.25,y));
     vec3 sn=normalize(uSun);
     float sd=dot(d,sn);
     float clear=1.0-uCloud*0.85;
-    col+=uSunCol*pow(max(sd,0.0),5.0)*0.4*clear;
-    col+=uSunCol*pow(max(sd,0.0),48.0)*0.7*clear;
+    float hiSun=smoothstep(0.05,0.4,sn.y);   // wide glow only around a low sun: a high one keeps the sky blue up to a tight aureole
+    col+=uSunCol*(pow(max(sd,0.0),5.0)*0.4+pow(max(sd,0.0),48.0)*0.7)*clear*(1.0-hiSun);
+    col+=uSunCol*(pow(max(sd,0.0),24.0)*0.08+pow(max(sd,0.0),400.0)*0.6)*clear*hiSun;
     col+=uSunCol*smoothstep(0.9992,0.9996,sd)*4.0*step(-0.02,sn.y+0.05);
     float md=dot(d,-sn);
     col+=vec3(0.85,0.9,1.0)*smoothstep(0.9994,0.9997,md)*1.4*uStars;
@@ -42,14 +43,14 @@ export const sky=new THREE.Mesh(new THREE.SphereGeometry(1600,48,24),new THREE.S
     // painted cloud layer
     if(y>-0.02){
       vec2 cp=d.xz/(max(y,0.0)+0.13)*0.9+vec2(uWindOff,uWindOff*0.35);
-      float cov=mix(0.7,0.2,uCloud);
+      float cov=mix(0.56,0.2,uCloud);   // clear: scattered clouds
       float n=fbm(cp);
       float dens=smoothstep(cov,cov+0.22,n)*smoothstep(-0.02,0.16,y);
       vec2 toSun=normalize(sn.xz+vec2(1e-4))*0.18;
       float nS=fbm(cp+toSun);
       float lit=clamp(0.55+(n-nS)*5.0,0.0,1.0);
       vec3 cc=mix(uCloudDark,uCloudLit,lit);
-      cc+=uSunCol*pow(max(sd,0.0),10.0)*(1.0-smoothstep(cov,cov+0.4,n))*1.6*clear;
+      cc+=uSunCol*pow(max(sd,0.0),mix(10.0,40.0,hiSun))*(1.0-smoothstep(cov,cov+0.4,n))*1.6*clear;
       col=mix(col,cc,dens*0.97);
     }
     col+=vec3(0.85,0.9,1.0)*uFlash;
@@ -65,7 +66,7 @@ scene.add(sky);
 // ---------- sky colors over the day ----------
 const KEYS=[
   [-.4,0x040912,0x0b1824],[-.14,0x121d46,0x3a2c58],[-.02,0x37397a,0xee6948],[.06,0x5468ad,0xf6a25c],
-  [.16,0x5885c4,0xf5cd98],[.35,0x4e88cf,0xc8dbea],[1,0x3b7ac8,0xd3e5ef]];
+  [.16,0x5885c4,0xf5cd98],[.35,0x4482d0,0xc4d9ec],[1,0x3374cc,0xcde2f0]];
 const kc=KEYS.map(k=>[k[0],new THREE.Color(k[1]),new THREE.Color(k[2])]);
 export function skyAt(sy,top,hor){
   if(sy<=kc[0][0]){top.copy(kc[0][1]);hor.copy(kc[0][2]);return;}
