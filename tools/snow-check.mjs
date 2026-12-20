@@ -10,7 +10,7 @@ const STUB='export class Vector3{constructor(x=0,y=0,z=0){this.x=x;this.y=y;this
 registerHooks({resolve:(s,c,next)=>s==='three'?{url:'data:text/javascript,'+encodeURIComponent(STUB),shortCircuit:true}:next(s,c)});
 const root=path.resolve(path.dirname(url.fileURLToPath(import.meta.url)),'..');
 const imp=f=>import(url.pathToFileURL(path.join(root,f)).href);
-const {ICE_WALK,stepSnow}=await imp('web/js/snowpack.js');
+const {ICE_WALK,stepSnow,thawAway}=await imp('web/js/snowpack.js');
 const W=await imp('web/js/world.js'),C=await imp('web/js/collision.js'),{state}=await imp('web/js/state.js');
 
 let fails=0;
@@ -31,14 +31,21 @@ const full=()=>({snowCover:1,ice:1});
   ok(s.snowCover>=.7&&s.ice>=ICE_WALK,`clear night, 12 game h: snow stays (${s.snowCover.toFixed(2)}), ice still walkable (${s.ice.toFixed(2)})`);}
 {const s=full();let h=6,t=0,iceAt=null;   // clear weather from 6:00, sun from 7 to 19
   while(s.snowCover>0&&t<96){const g=.01;step(s,g*20,g,{snow:0,rain:0,sun:h%24>=7&&h%24<19?1:0});h+=g;t+=g;}
-  iceAt=s.ice;ok(t>=18&&t<=36,`clear days: snow gone after ${t.toFixed(1)} game h (18–36)`);
+  iceAt=s.ice;ok(t>=3&&t<=6,`clear day: snow gone after ${t.toFixed(1)} game h (3–6)`);
   ok(iceAt>0,`ice outlasts the snow (${iceAt.toFixed(2)} left when the snow is gone)`);
   let t2=0;while(s.ice>0&&t2<200){step(s,.2,.01,{snow:0,rain:0,sun:h%24>=7&&h%24<19?1:0});h+=.01;t2+=.01;}
-  ok(s.ice===0&&t2<72,`…and thaws within 3 more game days (${t2.toFixed(1)} h)`);}
+  ok(s.ice===0&&t2<=10,`…and thaws within 10 more game h (${t2.toFixed(1)} h)`);}
 {const s=full();let t=0;while(s.snowCover>0&&t<48){step(s,.2,.01,RAIN);t+=.01;}ok(t<=4,`rain: snow gone after ${t.toFixed(1)} game h (≤ 4)`);}
 {const s={snowCover:.6,ice:.95};for(let i=0;i<12000;i++)step(s,DT,0,{snow:0,rain:1,sun:1});
   ok(s.snowCover===.6&&s.ice===.95,'paused time (gh = 0): nothing thaws in 600 s');}
 {const s={snowCover:.2,ice:.5};const t=until(s,SNOW,s=>s.snowCover>=.99&&s.ice>=ICE_WALK);ok(t<=40,`snow again after a partial thaw: built up again in ${t.toFixed(1)} s`);}
+// ---------- time away (save.js: replayed on resume) ----------
+const CLEAR={snow:0,rain:0,cloud:.12};
+{const s=full();thawAway(s,7200,{snow:1,rain:0,cloud:.82});ok(s.snowCover===1&&s.ice===1,'away while snowing: nothing thaws');}
+{const s=full();thawAway(s,7200,CLEAR);ok(s.snowCover===0&&s.ice===0,`2 h away, clear: snow and ice gone (${s.snowCover.toFixed(2)}, ${s.ice.toFixed(2)})`);}
+{const s=full();thawAway(s,60,CLEAR);ok(s.snowCover>0&&s.snowCover<1&&s.ice===1,`1 min away, clear: snow partly gone (${s.snowCover.toFixed(2)}), ice still there`);}
+{const s=full(),s2=full();thawAway(s,NaN,CLEAR);thawAway(s2,-100,CLEAR);ok(s.snowCover===1&&s.ice===1&&s2.snowCover===1&&s2.ice===1,'away: missing or negative time changes nothing');}
+{const s=full(),t0=performance.now();thawAway(s,1e9,CLEAR);const ms=performance.now()-t0;ok(ms<50&&s.snowCover===0&&s.ice===0,`long absence: capped, ${ms.toFixed(1)} ms`);}
 ok(inRange,'snowCover and ice stay in [0,1]');
 
 // ---------- walkable ice ----------
