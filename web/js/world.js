@@ -193,6 +193,12 @@ export function sinkBy(geo,e,embed=0){let u=UV.get(geo);
   return m>0?m+embed:0;}
 // settle a stack of meshes (parent at the origin) by its first, lowest piece
 export function settle(ms,embed){ms[0].updateMatrix();const d=sinkBy(ms[0].geometry,ms[0].matrix.elements,embed);for(const m of ms)m.position.y-=d;}
+// the lowest rendered ground under a round footprint (centre and n points on the rim of radius r): a base set there has no gap under it
+export function footY(x,z,r=0,n=8){let m=meshHeight(x,z);if(r>0)for(let k=0;k<n;k++){const a=k/n*6.283;m=Math.min(m,meshHeight(x+Math.cos(a)*r,z+Math.sin(a)*r));}return m;}
+// marks a mesh (or instanced set) that stands on the ground, for tools/ground-check.mjs: kind 'base' = no gap under its flat bottom
+// (walls, posts, trunks), 'rest' = touches the ground somewhere (stones, logs); show = the share of its height that must stay above
+// the ground (0: may sink in, scattered rocks); name groups the report
+export function onGround(m,kind,name,show=.5){m.userData.ground={kind,name,show};return m;}
 // rivers shape the ground around them: rounded bed, banks, a gently rising floodplain, then valley sides back to the land.
 // Each river lowers or raises; raising is suppressed near another river's channel, and lowering always wins (confluences).
 function riverShape(x,z,h){
