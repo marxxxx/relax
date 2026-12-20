@@ -2,7 +2,7 @@
 // Imported LAST in main.js, so the seeded rnd() layout of the rest of the world is unchanged.
 import * as THREE from './three.js';
 import {isMobile,rnd,hash,smooth,clamp,chunkInstances} from './util.js';
-import {SEA,coastEdge,RIVERS,FAR_TRAIL,riverDist,riverAt,riverNear,heightAt,meshHeight,pathDist,sinkBy,settle,spaceYurts} from './world.js';
+import {SEA,coastEdge,RIVERS,FAR_TRAIL,riverDist,riverAt,riverNear,heightAt,meshHeight,pathDist,sinkBy,settle,spaceYurts,onGround,footY} from './world.js';
 import {scene,camera} from './renderer.js';
 import {LI} from './lights.js';
 import {std,weatherize,WU,WATER_NOISE,WATER_TAIL} from './materials.js';
@@ -32,11 +32,12 @@ const yurtRoofMat=weatherize(std(0xcfc8b6,{roughness:1}),'yurt');
 const stoneMat=std(0x7d7a74,{flatShading:true}),charMat=std(0x3b2a1e);   // fire pits and the yurt hearth
 const DOOR_G=1.06/3;   // the open yurt's doorway: angle of the gap in the wall (door at local +z = theta 0 of three's cylinder)
 function yurt(x,z,open){
-  const y=heightAt(x,z),g=new THREE.Group();g.position.set(x,y,z);
+  const y=meshHeight(x,z),g=new THREE.Group();g.position.set(x,y,z);   // on the rendered ground (the phone's grid is coarse)
+  const d=y-footY(x,z,3,48)+.05,wh=2.2+d;   // the wall goes down to the lowest ground under its rim: no gap on the downhill side
   g.rotation.y=Math.atan2(CAMP.x-x,CAMP.z-z);   // door faces the camp center
   scene.add(g);
-  if(!open)add(new THREE.CylinderGeometry(3,3,2.2,24,1,true),yurtWallMat,0,1.1,0,g);       // lattice wall
-  else{add(new THREE.CylinderGeometry(3,3,2.2,24,1,true,DOOR_G/2,6.283-DOOR_G),yurtWallMat,0,1.1,0,g);   // with the doorway cut out
+  if(!open)onGround(add(new THREE.CylinderGeometry(3,3,wh,24,1,true),yurtWallMat,0,1.1-d/2,0,g),'base','yurt wall');       // lattice wall
+  else{onGround(add(new THREE.CylinderGeometry(3,3,wh,24,1,true,DOOR_G/2,6.283-DOOR_G),yurtWallMat,0,1.1-d/2,0,g),'base','yurt wall');   // with the doorway cut out
     add(new THREE.CylinderGeometry(3,3,.36,3,1,true,-DOOR_G/2,DOOR_G),yurtWallMat,0,2.02,0,g);}            // above the lintel
   add(new THREE.ConeGeometry(3.7,2.4,24,1,true),yurtRoofMat,0,3.4,0,g);            // felt roof
   add(new THREE.CylinderGeometry(.34,.34,.55,12),std(0x8a6f4d),0,4.75,0,g);         // crown ring (toono)
@@ -86,10 +87,10 @@ export const YURT=(()=>{
     raf.receiveShadow=true;inner.add(raf);}
   {const t=new THREE.Mesh(new THREE.TorusGeometry(.48,.06,6,24),orange);t.rotation.x=Math.PI/2;t.position.y=roofY(.48)-.12;inner.add(t);}
   // floor: felt and rugs on a plank platform (on uneven ground the floor lies above the ground at the door: skirt + step)
-  {const lo=Math.min(heightAt(...W(0,3.1)),heightAt(...W(0,-2.9)),heightAt(...W(2.9,0)),heightAt(...W(-2.9,0)))-Y.y-.1;
-    ia(new THREE.CylinderGeometry(2.97,2.97,fl-lo,32,1,true),wood,0,-(fl-lo)/2,0,0,g);
-    const sx=W(0,3.4),rise=fy-heightAt(sx[0],sx[1]);
-    if(rise>.18)ia(new THREE.BoxGeometry(1.05,rise/2,.5),wood,0,-rise*.75,3.3,0,g).castShadow=true;}
+  {const lo=Math.min(footY(Y.x,Y.z,2.97,48),heightAt(...W(0,3.1)),heightAt(...W(0,-2.9)),heightAt(...W(2.9,0)),heightAt(...W(-2.9,0)))-Y.y-.1;
+    onGround(ia(new THREE.CylinderGeometry(2.97,2.97,fl-lo,32,1,true),wood,0,-(fl-lo)/2,0,0,g),'base','yurt platform');
+    const sx=W(0,3.4),rise=fy-Math.min(heightAt(sx[0],sx[1]),footY(sx[0],sx[1],.6));
+    if(rise>.18)onGround(ia(new THREE.BoxGeometry(1.05,rise/2,.5),wood,0,-rise*.75,3.3,0,g),'base','yurt platform').castShadow=true;}
   ia(new THREE.CircleGeometry(2.97,40).rotateX(-Math.PI/2),felt,0,0,0);
   const rug=(th,rho,w,d,tex)=>{const [x,z]=at(th,rho);ia(new THREE.PlaneGeometry(w,d).rotateX(-Math.PI/2),std(0xffffff,{map:tex,roughness:1}),x,.008,z,th);};
   rug(Math.PI*.5,1.65,1.4,2,rugTex);rug(Math.PI*1.5,1.65,1.4,2,rug2Tex);
@@ -144,18 +145,18 @@ const postMat=std(0x5a3d24),ropeMat=new THREE.LineBasicMaterial({color:0x8a7656}
 {const FR=30,NP=Math.floor(6.283*FR/2.2),postGeo=new THREE.CylinderGeometry(.06,.08,1.35,6);
   const posts=new THREE.InstancedMesh(postGeo,postMat,NP);
   const rope=[];
-  for(let i=0;i<NP;i++){const a=i/NP*6.283,x=CAMP.x+Math.cos(a)*FR,z=CAMP.z+Math.sin(a)*FR,y=heightAt(x,z);
+  for(let i=0;i<NP;i++){const a=i/NP*6.283,x=CAMP.x+Math.cos(a)*FR,z=CAMP.z+Math.sin(a)*FR,y=footY(x,z,.08)-.04;
     P.set(x,y+.67,z);M.compose(P,Q.identity(),S.set(1,1,1));posts.setMatrixAt(i,M);
     rope.push(new THREE.Vector3(x,y+.72,z),new THREE.Vector3(x,y+1.12,z));}
-  posts.castShadow=true;scene.add(...chunkInstances(posts,60));
+  posts.castShadow=true;onGround(posts,'base','fence post');scene.add(...chunkInstances(posts,60));
   scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(rope),ropeMat));
   for(let i=0;i<NP;i+=3){const a=i/NP*6.283;CIRCLES.push([CAMP.x+Math.cos(a)*FR,CAMP.z+Math.sin(a)*FR,.14]);}}
 
 // ---------- fire pits; the central one burns (flame + smoke + light) ----------
 function firePit(x,z,burn){
-  const y=heightAt(x,z),g=new THREE.Group();g.position.set(x,y,z);scene.add(g);
-  for(let i=0;i<9;i++){const a=i/9*6.283,s=add(new THREE.DodecahedronGeometry(.26+rnd()*.1,0),stoneMat,Math.cos(a)*.95,.12,Math.sin(a)*.95,g);s.rotation.set(rnd()*3,rnd()*3,0);}
-  for(let i=0;i<3;i++){const l=add(new THREE.CylinderGeometry(.09,.11,1.1,6),charMat,0,.28,0,g);l.rotation.set(1.1,i*2.1,0);}
+  const y=meshHeight(x,z),g=new THREE.Group();g.position.set(x,y,z);scene.add(g);   // on the rendered ground, each stone on the ground under it
+  for(let i=0;i<9;i++){const a=i/9*6.283,sx=Math.cos(a)*.95,sz=Math.sin(a)*.95,s=onGround(add(new THREE.DodecahedronGeometry(.26+rnd()*.1,0),stoneMat,sx,meshHeight(x+sx,z+sz)-y+.12,sz,g),'rest','fire pit stone');s.rotation.set(rnd()*3,rnd()*3,0);}
+  for(let i=0;i<3;i++){const l=onGround(add(new THREE.CylinderGeometry(.09,.11,1.1,6),charMat,0,.28,0,g),'rest','fire pit log');l.rotation.set(1.1,i*2.1,0);}
   CIRCLES.push([x,z,1.1]);
   if(burn){addEmitter('flame',x,y+.3,z);addEmitter('smoke',x,y+1.5,z);
     campLight.position.set(x,y+1.2,z);}
@@ -286,11 +287,11 @@ const riverMat=new THREE.ShaderMaterial({uniforms:riverU,fog:true,transparent:tr
     if(y<SEA+2||y>30)continue;
     if(Math.abs(heightAt(x+2,z)-heightAt(x-2,z))>.9||Math.abs(heightAt(x,z+2)-heightAt(x,z-2))>.9)continue;
     const s=.7+rnd()*.9;
-    P.set(x,y-.2,z);Q.setFromAxisAngle(UP,rnd()*6.28);S.set(s,s*(.9+rnd()*.3),s);M.compose(P,Q,S);
+    P.set(x,footY(x,z,.32*s,6)-.2,z);Q.setFromAxisAngle(UP,rnd()*6.28);S.set(s,s*(.9+rnd()*.3),s);M.compose(P,Q,S);   // trunk base on the lowest ground under it
     pc.setMatrixAt(n,M);pt.setMatrixAt(n,M);
     c.setHSL(.27+rnd()*.07,.35+rnd()*.2,.17+rnd()*.1);pc.setColorAt(n,c);
     CIRCLES.push([x,z,.35*s]);n++;}
-  pc.count=pt.count=n;pc.castShadow=pt.castShadow=true;pc.receiveShadow=true;
+  pc.count=pt.count=n;pc.castShadow=pt.castShadow=true;pc.receiveShadow=true;onGround(pt,'base','tree trunk');
   scene.add(...chunkInstances(pc,160),...chunkInstances(pt,160));}
 
 // ---------- plain grass ----------
@@ -360,7 +361,7 @@ function place(mesh,n,x,y,z,sx,sy,sz,ry,col){P.set(x,y,z);Q.setFromEuler(E.set(h
     c.setHSL(.08+hr()*.05,.05+hr()*.08,.42+hr()*.14);
     place(rk,n++,px,y+s*.12,pz,s*(.8+hr()*.5),s*(.5+hr()*.35),s*(.8+hr()*.4),hr()*6.3,c);
     if(s>.45&&y>wl-.3)CIRCLES.push([px,pz,s*.8]);}
-  rk.count=n;rk.castShadow=rk.receiveShadow=true;scene.add(...chunkInstances(rk,60));}
+  rk.count=n;rk.castShadow=rk.receiveShadow=true;onGround(rk,'rest','bank rock',0);scene.add(...chunkInstances(rk,60));}
 { // pebbles: along the waterline (also under the shallow water), gravel bars on the inner bends
   const NP=isMobile?1800:6000,pb=new THREE.InstancedMesh(rockGeo,bankRockMat,NP);let n=0,tries=0;
   while(n<NP&&tries<NP*4){tries++;const b=bankSpot();if(!b)continue;
@@ -372,7 +373,7 @@ function place(mesh,n,x,y,z,sx,sy,sz,ry,col){P.set(x,y,z);Q.setFromEuler(E.set(h
       const s=.05+Math.pow(hr(),2)*.17;
       c.setHSL(.07+hr()*.06,.06+hr()*.14,.34+hr()*.26);
       place(pb,n++,px,y+s*.1,pz,s*(1+hr()*.6),s*.45,s,hr()*6.3,c);}}
-  pb.count=n;pb.receiveShadow=true;scene.add(...chunkInstances(pb,60));}
+  pb.count=n;pb.receiveShadow=true;onGround(pb,'rest','pebble',0);scene.add(...chunkInstances(pb,60));}
 { // reed beds in the slow water at the banks
   const NR=isMobile?3000:9000,rd=new THREE.InstancedMesh(grassBlade,grassMat,NR);let n=0,tries=0;
   while(n<NR&&tries<NR){tries++;const b=bankSpot();if(!b)continue;
@@ -394,10 +395,10 @@ const cairnMat=weatherize(std(0x8d877d,{flatShading:true}),'rock');
     const p=pts[i],q=pts[Math.min(i+1,pts.length-1)];
     let nx=-(q[1]-p[1]),nz=q[0]-p[0];const nl=Math.hypot(nx,nz)||1;nx/=nl;nz/=nl;
     const side=((i/7)|0)%2?1:-1,x=p[0]+nx*2.6*side,z=p[1]+nz*2.6*side;
-    const y=heightAt(x,z),n=2+(i%3===0?1:0),s=.32+hash(i,7)*.12;
+    const y=meshHeight(x,z),n=2+(i%3===0?1:0),s=.32+hash(i,7)*.12;
     const st=[];for(let k=0;k<n;k++){const ss=s*(1-k*.26);
       const m=add(new THREE.DodecahedronGeometry(ss,0),cairnMat,x,y+.3*k+ss*.45,z,scene);m.rotation.set(k,k*1.7,k*.6);st.push(m);}
-    settle(st,s*.1);CIRCLES.push([x,z,.3]);}}
+    settle(st,s*.1);onGround(st[0],'rest','cairn');CIRCLES.push([x,z,.3]);}}
 
 // ---------- per-frame: camp fire light flicker + river water colors (same palette logic as the sea) ----------
 const _v=new THREE.Vector3(),_c=new THREE.Color();
