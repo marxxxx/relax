@@ -18,7 +18,11 @@ export function writeSave(){
   try{localStorage.setItem(KEY,JSON.stringify(s));state.savedAt=now;}catch(e){}}
 export function updateSave(){const t=performance.now();if(t-last>=1000){last=t;writeSave();}}   // wall clock: tick's dt is clamped
 addEventListener('pagehide',writeSave);addEventListener('beforeunload',writeSave);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')writeSave();});
+// back from the background (tab kept alive, or restored from the back/forward cache): the snow went on thawing meanwhile;
+// the save right after resets savedAt, so a second event for the same return adds nothing
+function catchUp(){if(state.savedAt){thawAway(state,(Date.now()-state.savedAt)/1000,cur);writeSave();}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')writeSave();else catchUp();});
+addEventListener('pageshow',e=>{if(e.persisted)catchUp();});
 
 // ---------- read + restore ----------
 function readSave(){
