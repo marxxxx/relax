@@ -22,7 +22,7 @@ export function weatherize(mat,key,extraVertex){
           float big=0.5+0.5*sin(vWPos.x*0.37+vWPos.z*0.29+vWPos.y*0.53)*sin(vWPos.z*0.21-vWPos.y*0.31);
           float fine=0.5+0.5*sin(vWPos.y*7.0+sin(vWPos.x*1.7+vWPos.z*1.3)*1.5);
           diffuseColor.rgb*=mix(1.0,(0.5+0.3*band+0.08*fine)*(0.82+0.3*big),rk);`:''}
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.93,0.95,1.0),uSnow*smoothstep(0.45,0.8,up));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.78,0.80,0.84),uSnow*smoothstep(0.45,0.8,up));
         diffuseColor.rgb*=1.0-uWet*0.28*(1.0-uSnow);`)
       .replace('#include <tonemapping_fragment>',(key==='grass'?`
         float tl=pow(max(dot(normalize(vWPos-cameraPosition),uSunDir),0.0),5.0);
