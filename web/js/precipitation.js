@@ -3,6 +3,7 @@ import {isMobile,rnd} from './util.js';
 import {scene} from './renderer.js';
 import {particles} from './particles.js';
 import {target} from './controls.js';
+import {covered} from './collision.js';
 import {state,cur} from './state.js';
 
 // ---------- rain & snow ----------
@@ -26,7 +27,7 @@ export function updatePrecipitation(dt,env){
       if(d[1]<0){d[1]=26+Math.random()*4;d[0]=(Math.random()-.5)*2*BOX;d[2]=(Math.random()-.5)*2*BOX;}
       const x=target.x+d[0],z=target.z+d[2],o=i*6;
       const yy=d[1]+pBase;
-      if(yy<5.4&&Math.abs(x)<4.3&&z>-3.6&&z<4.8){rainPos[o+1]=rainPos[o+4]=-60;continue;}
+      if(covered(x,yy,z)){rainPos[o+1]=rainPos[o+4]=-60;continue;}
       rainPos[o]=x;rainPos[o+1]=yy;rainPos[o+2]=z;rainPos[o+3]=x-slant*.05;rainPos[o+4]=yy+.65;rainPos[o+5]=z;}
     rainGeo.attributes.position.needsUpdate=true;}
   rain.material.color.setRGB(.45+.4*day,.5+.4*day,.58+.4*day);
@@ -37,7 +38,7 @@ export function updatePrecipitation(dt,env){
     for(let i=0;i<SNOW;i++){const f=flakes[i];f[1]-=dt*f[4];f[0]+=dt*(cur.wind*2.2+Math.sin(state.T+f[3])*.4);f[2]+=dt*Math.cos(state.T*.7+f[3])*.3;
       if(f[1]<0){f[1]=24+Math.random()*3;f[0]=(Math.random()-.5)*2*BOX;f[2]=(Math.random()-.5)*2*BOX;}
       if(f[0]>BOX)f[0]-=2*BOX;
-      const sx=target.x+f[0],sz=target.z+f[2];const yy=f[1]+pBase;p.setXYZ(i,sx,(yy<5.4&&Math.abs(sx)<4.3&&sz>-3.6&&sz<4.8)?-60:yy,sz);}
+      const sx=target.x+f[0],sz=target.z+f[2];const yy=f[1]+pBase;p.setXYZ(i,sx,covered(sx,yy,sz)?-60:yy,sz);}
     p.needsUpdate=true;
     const v=.45+.55*day;snow.material.color.setRGB(v,v,v*1.05);}
 }

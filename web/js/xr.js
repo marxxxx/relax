@@ -13,6 +13,7 @@ import {SEA,FIRE,LAKE,GULLY,SUMMITS,coastEdge,heightAt} from './world.js';
 import {BALC,UF} from './house.js';
 import {FPX,FPZ} from './interior.js';
 import {soundIsOn} from './audio.js';
+import {YURT} from './valley.js';
 import {state} from './state.js';
 import {mkDwell,dwell,disarm} from './dwell.js';
 import {FEET_Y,mkFeet,feet} from './gazemenu.js';
@@ -29,6 +30,7 @@ const VIEWS=[
   ['Seeufer',LAKE.x-12,LAKE.z+12,LAKE.x+6,LAKE.z-6],
   ['Gipfel',SUMMITS[0][0],SUMMITS[0][1],0,0],
   ['Jurten am Fluss',507,13.5,478,40],   // west bank of the main river beside the yurt camp (valley.js CAMP): river left, yurts right; a spot clear of the tall plain grass
+  ['Jurte',YURT.sx,YURT.sz,YURT.fx,YURT.fz,YURT.floorY],   // inside the open yurt (valley.js), by the fire
   ['Klippe',coastEdge(-6)+4,-6,coastEdge(-6)-100,-6],
   ['Strand',GULLY[4][0]-4,GULLY[4][1],-300,GULLY[4][1]],
   ['Balkon',(BALC.x0+BALC.x1)/2,0,-100,0,UF],
