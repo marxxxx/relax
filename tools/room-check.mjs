@@ -53,5 +53,22 @@ ok(C.covered(0,3,0)&&!C.covered(0,6,0),'the cabin roof still covers (below 5.4 m
   let blk=false;for(let r=3.6;r>=2.4&&!blk;r-=.03)blk=C.blocked(X2,Z2-r,FY2);
   ok(blk,'raised floor: the back wall still blocks');}
 
+// ---------- the yurt camp: yurts don't overlap (the open one's neighbour poked into its interior) ----------
+// the real candidate positions drawn by valley.js (desktop and phone world); spaceYurts keeps the first (the open yurt) and moves
+// a later one that comes closer than YURT_GAP to an earlier one around the camp centre, staying off the river and the path
+{ok(typeof W.spaceYurts==='function'&&W.YURT_GAP>=7.4+1,'world.js exports spaceYurts and YURT_GAP (≥ two eaves + a gap)');
+  if(typeof W.spaceYurts==='function'){
+    const worlds={desktop:[[462.59,6.39],[476.54,23.59],[462.13,33.85],[457.82,25.14],[450.15,9.9],[465.47,31.75]],
+      phone:[[481.5,22.66],[468,3.41],[460.72,27.55],[463.06,34.18],[485.01,21.14],[454.37,29.03]]};
+    const [cx,cz]=W.CAMPXZ;
+    for(const [name,P] of Object.entries(worlds)){const Q=W.spaceYurts(P.map(p=>[...p]));
+      let minD=1e9;for(let i=0;i<Q.length;i++)for(let j=i+1;j<Q.length;j++)minD=Math.min(minD,Math.hypot(Q[i][0]-Q[j][0],Q[i][1]-Q[j][1]));
+      ok(Q.length===P.length&&minD>=W.YURT_GAP-1e-9,`${name}: all ${Q.length} yurts at least ${W.YURT_GAP} m apart (closest ${minD.toFixed(2)})`);
+      ok(Q[0][0]===P[0][0]&&Q[0][1]===P[0][1],`${name}: the open yurt stays where it is`);
+      ok(Q.every((q,i)=>Math.abs(Math.hypot(q[0]-cx,q[1]-cz)-Math.hypot(P[i][0]-cx,P[i][1]-cz))<1e-6&&W.riverDist(q[0],q[1])>=24&&W.pathDist(q[0],q[1])>=5.5),
+        `${name}: moved yurts keep their distance to the camp centre, off the river and the path`);
+      const moved=Q.map((q,i)=>q[0]!==P[i][0]||q[1]!==P[i][1]),clash=P.map((p,i)=>P.slice(0,i).some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<W.YURT_GAP));
+      ok(moved.every((m,i)=>m===clash[i]),`${name}: exactly the yurts too close to an earlier one move (${moved.filter(Boolean).length})`);}}}
+
 console.log(fails?`${fails} FAILURES`:'ALL OK');
 process.exit(fails?1:0);

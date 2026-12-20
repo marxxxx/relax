@@ -2,7 +2,7 @@
 // Imported LAST in main.js, so the seeded rnd() layout of the rest of the world is unchanged.
 import * as THREE from './three.js';
 import {isMobile,rnd,hash,smooth,clamp,chunkInstances} from './util.js';
-import {SEA,coastEdge,RIVERS,FAR_TRAIL,riverDist,riverAt,riverNear,heightAt,meshHeight,pathDist,sinkBy,settle} from './world.js';
+import {SEA,coastEdge,RIVERS,FAR_TRAIL,riverDist,riverAt,riverNear,heightAt,meshHeight,pathDist,sinkBy,settle,spaceYurts} from './world.js';
 import {scene,camera} from './renderer.js';
 import {LI} from './lights.js';
 import {std,weatherize,WU,WATER_NOISE,WATER_TAIL} from './materials.js';
@@ -43,12 +43,13 @@ function yurt(x,z,open){
   if(!open){add(new THREE.BoxGeometry(.95,1.75,.09),std(0x5a3d24),0,.88,3.03,g);    // door
     CIRCLES.push([x,z,3.3]);}
   return {g,x,y,z,ry:g.rotation.y};}
-const yurts=[];
+const spots=[];
 for(let k=0;k<6;k++){
   for(let t=0;t<24;t++){
     const a=rnd()*6.283,rr=11+rnd()*9,x=CAMP.x+Math.cos(a)*rr,z=CAMP.z+Math.sin(a)*rr;
     if(riverDist(x,z)<24||pathDist(x,z)<5.5||Math.hypot(x,z)>700)continue;
-    yurts.push(yurt(x,z,!yurts.length));break;}}   // the first one (smoke from its crown) is open: interior below
+    spots.push([x,z]);break;}}
+const yurts=spaceYurts(spots).map(([x,z],i)=>yurt(x,z,!i));   // no overlaps (world.js); the first one (smoke from its crown) is open: interior below
 if(yurts.length>=2){addEmitter('smoke',yurts[0].x,yurts[0].y+5.1,yurts[0].z);addEmitter('smoke',yurts[1].x,yurts[1].y+5.1,yurts[1].z);}
 
 // ---------- the open yurt: a room around a fire (no rnd(): stones by hash, the rest fixed) ----------
