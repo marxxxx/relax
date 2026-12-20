@@ -140,7 +140,7 @@ const lakeMat=new THREE.ShaderMaterial({uniforms:lakeU,fog:true,transparent:true
         ic=mix(ic,mix(uSkyHor,uSkyTop,pow(Ri.y,.5)),fi*.7)+uSunCol*pow(max(dot(Ri,uSunDir),0.),300.)*3.;
         // snow on the ice, with wind-swept patches of bare ice while the cover is thin
         float sn=uSnow*smoothstep(.15,.45,n2(vW.xz*vec2(.12,.3))*.6+n2(vW.xz*.6)*.4+uSnow*.6-.3);
-        ic=mix(ic,vec3(.93,.95,1.)*uLit,sn);
+        ic=mix(ic,vec3(.78,.80,.84)*uLit,sn);
         col=mix(col,ic,ice);a=mix(a,1.,ice);}
       gl_FragColor=vec4(col,a)*smoothstep(0.,.06,vDepth);             // soft waterline
       ${WATER_TAIL}

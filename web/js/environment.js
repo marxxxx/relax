@@ -62,7 +62,7 @@ export function updateEnvironment(dt){
   else{sun.color.setHex(0x9fb2ff);sun.intensity=.45*smooth(-.04,-.3,sy)*(1-cl*.8)*LI;}
   hemi.color.copy(top).lerp(c.setRGB(1,1,1),.1*day).add(c.setRGB(.06,.07,.11));
   hemi.groundColor.setHex(0x3b3322).convertSRGBToLinear().multiplyScalar(.5+.9*day);
-  hemi.intensity=((.34+day*.36)*(1-cur.storm*.25)+state.flash*2.5+state.snowCover*.15*day)*LI;
+  hemi.intensity=((.34+day*.36)*(1-cur.storm*.25)+state.flash*2.5)*LI;
 
   // fog and colour grade: the post pass or the same values in the built-in path's shader chunks (VR; renderer.js)
   const fogDens=(.0026+cur.fog*.032+cur.rain*.006+cur.snow*.009)*(1-state.indoor*.85);
