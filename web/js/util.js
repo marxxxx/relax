@@ -29,6 +29,6 @@ export function chunkInstances(src,cell,pad=1){
     ids.forEach((id,j)=>{src.getMatrixAt(id,M);m.setMatrixAt(j,M);box.expandByPoint(P.setFromMatrixPosition(M));s=Math.max(s,M.getMaxScaleOnAxis());
       if(src.instanceColor){src.getColorAt(id,C);m.setColorAt(j,C);}});
     m.boundingSphere=box.getBoundingSphere(new THREE.Sphere());m.boundingSphere.radius+=gr*s+pad;   // culling bounds of this cell (world); pad: wind sway
-    for(const k of ['castShadow','receiveShadow','customDepthMaterial','customDistanceMaterial','renderOrder'])m[k]=src[k];
+    for(const k of ['castShadow','receiveShadow','customDepthMaterial','customDistanceMaterial','renderOrder','userData'])m[k]=src[k];
     out.push(m);}
   return out;}
