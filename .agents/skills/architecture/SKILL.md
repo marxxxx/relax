@@ -2,7 +2,7 @@
 name: architecture
 description: "Use when creating, updating or checking the architecture diagrams of relax in docs/architecture/, C4 views as Mermaid flowcharts: system context, containers, deployment and components (external services, databases, queues, APIs, module boundaries). Also use when a change adds, removes or moves a container, an external system or a module boundary (as compose files, Dockerfiles, k8s or Bicep manifests and connection strings show), when an ADR changes the architecture, or when the user runs /architecture or $architecture."
 ---
-<!-- DO NOT EDIT — generated from @strobl_dev/adw@0.47.0 -->
+<!-- DO NOT EDIT — generated from @strobl_dev/adw@0.48.0 -->
 # relax Architecture Diagrams
 
 Mermaid diagrams in the views of the C4 model show how the project is built, how its parts talk to

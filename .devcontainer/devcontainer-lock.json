@@ -1,0 +1,49 @@
+{
+  "features": {
+    "ghcr.io/marxxxx/ai-dev-workflow/claude-code:1.0.3": {
+      "version": "1.0.3",
+      "resolved": "ghcr.io/marxxxx/ai-dev-workflow/claude-code@sha256:e1d270e1e4f07e606fad5ff3725fbce7d43b0f8551bfa8037132a1f8ccc3ee52",
+      "integrity": "sha256:e1d270e1e4f07e606fad5ff3725fbce7d43b0f8551bfa8037132a1f8ccc3ee52"
+    },
+    "ghcr.io/marxxxx/ai-dev-workflow/context7:1.0.2": {
+      "version": "1.0.2",
+      "resolved": "ghcr.io/marxxxx/ai-dev-workflow/context7@sha256:caae6e8d8812355bf1f0b07fd154a5b70ab4b5a2679cea5553dda7b226d39c23",
+      "integrity": "sha256:caae6e8d8812355bf1f0b07fd154a5b70ab4b5a2679cea5553dda7b226d39c23"
+    },
+    "ghcr.io/marxxxx/ai-dev-workflow/github-cli:1.0.0": {
+      "version": "1.0.0",
+      "resolved": "ghcr.io/marxxxx/ai-dev-workflow/github-cli@sha256:a6ee281d5fed3e8e5c97a7f9d589074693e647ce4a4f6d9011d3f6223731fefd",
+      "integrity": "sha256:a6ee281d5fed3e8e5c97a7f9d589074693e647ce4a4f6d9011d3f6223731fefd"
+    },
+    "ghcr.io/marxxxx/ai-dev-workflow/mistral-vibe:1.0.3": {
+      "version": "1.0.3",
+      "resolved": "ghcr.io/marxxxx/ai-dev-workflow/mistral-vibe@sha256:d22fff1950da3bdfc9c866de178de5e09e7c1bc90d3a063d3ce1a988569cac68",
+      "integrity": "sha256:d22fff1950da3bdfc9c866de178de5e09e7c1bc90d3a063d3ce1a988569cac68"
+    },
+    "ghcr.io/marxxxx/ai-dev-workflow/node-stack:1.0.3": {
+      "version": "1.0.3",
+      "resolved": "ghcr.io/marxxxx/ai-dev-workflow/node-stack@sha256:84a21dfbb3f06fa681081a49eed25aacf0da5bb6b707a139cc8aa753d5ad1fa5",
+      "integrity": "sha256:84a21dfbb3f06fa681081a49eed25aacf0da5bb6b707a139cc8aa753d5ad1fa5"
+    },
+    "ghcr.io/marxxxx/ai-dev-workflow/playwright:1.0.2": {
+      "version": "1.0.2",
+      "resolved": "ghcr.io/marxxxx/ai-dev-workflow/playwright@sha256:414a8de7b2c8d4ef563fe9bc406f1a8b594e5543b2c614bf167fdee489e8bafb",
+      "integrity": "sha256:414a8de7b2c8d4ef563fe9bc406f1a8b594e5543b2c614bf167fdee489e8bafb"
+    },
+    "ghcr.io/marxxxx/ai-dev-workflow/serena:1.0.5": {
+      "version": "1.0.5",
+      "resolved": "ghcr.io/marxxxx/ai-dev-workflow/serena@sha256:fa891694c88cf617f6c2c35a27627096888cea0d0d9ce10beb2f1fadcd293c1f",
+      "integrity": "sha256:fa891694c88cf617f6c2c35a27627096888cea0d0d9ce10beb2f1fadcd293c1f"
+    },
+    "ghcr.io/marxxxx/ai-dev-workflow/superpowers:1.0.2": {
+      "version": "1.0.2",
+      "resolved": "ghcr.io/marxxxx/ai-dev-workflow/superpowers@sha256:84a8ac8b70ac6e26df2327adeccbd00cb32c5e09c2653ef6fe6d03f2cebd00d5",
+      "integrity": "sha256:84a8ac8b70ac6e26df2327adeccbd00cb32c5e09c2653ef6fe6d03f2cebd00d5"
+    },
+    "ghcr.io/marxxxx/ai-dev-workflow/toolstack:1.0.20": {
+      "version": "1.0.20",
+      "resolved": "ghcr.io/marxxxx/ai-dev-workflow/toolstack@sha256:647590f544a9b8b435b34db294cdda50727dec3b817708c9896595920977176f",
+      "integrity": "sha256:647590f544a9b8b435b34db294cdda50727dec3b817708c9896595920977176f"
+    }
+  }
+}
