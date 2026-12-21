@@ -15,7 +15,7 @@ import {RIDGE} from './house.js';
 
 // ---------- materials (all share the 'animal' weatherize key: snow cover + wetness, no vertex edits) ----------
 const fur=c=>weatherize(std(c,{flatShading:true}),'animal');
-const mFox=fur(0xb0522a),mCream=fur(0xe9e2d6),mDeer=fur(0x8a6a48),mDeerD=fur(0x6b4f36),mDark=fur(0x2f2620),
+const mFox=fur(0xb0522a),mCream=fur(0xe9e2d6),mDeer=fur(0x96684a),mDeerD=fur(0x6b4f36),mDark=fur(0x2f2620),
       mGull=fur(0xe9edf0),mGullW=fur(0x8d97a1),mBird=fur(0x3a4150),mBeak=fur(0xd8a03c),mDolph=fur(0x5d7484),mDolphL=fur(0x9db0be);
 
 function part(geo,parent,x,y,z,mat){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
@@ -35,49 +35,56 @@ function makeBird(bodyM,wingM,beakM,s){
 }
 function makeFox(){
   const g=new THREE.Group();
-  const body=part(new THREE.SphereGeometry(.14,8,7),g,0,.23,0,mFox);body.scale.set(1,.85,1.7);
-  part(new THREE.SphereGeometry(.095,7,6),g,0,.19,.08,mCream).scale.set(.75,.5,1);      // chest
-  const tailG=new THREE.Group();tailG.position.set(0,.26,-.23);g.add(tailG);
-  const tl=part(new THREE.ConeGeometry(.06,.42,6),tailG,0,.19,0,mFox);tl.rotation.x=-.5;
-  part(new THREE.SphereGeometry(.058,6,5),tailG,0,.39,0,mCream);                        // white tail tip
-  tailG.rotation.x=-.8;
-  const head=new THREE.Group();head.position.set(0,.35,.22);g.add(head);
-  part(new THREE.SphereGeometry(.088,8,7),head,0,.01,.02,mFox);                          // big head
-  part(new THREE.SphereGeometry(.05,6,5),head,-.048,-.025,.055,mCream);                 // cheeks
-  part(new THREE.SphereGeometry(.05,6,5),head,.048,-.025,.055,mCream);
-  const sn=part(new THREE.ConeGeometry(.03,.11,6),head,0,-.035,.1,mCream);sn.rotation.x=Math.PI/2;
-  part(new THREE.SphereGeometry(.021,5,4),head,0,-.035,.148,mDark);                      // nose
-  part(new THREE.SphereGeometry(.017,5,4),head,-.04,.025,.08,mDark);                     // eyes
-  part(new THREE.SphereGeometry(.017,5,4),head,.04,.025,.08,mDark);
-  const eL=part(new THREE.ConeGeometry(.033,.13,4),head,-.052,.085,-.005,mFox);eL.rotation.z=.4;
-  const eR=part(new THREE.ConeGeometry(.033,.13,4),head,.052,.085,-.005,mFox);eR.rotation.z=-.4;
+  const body=part(new THREE.SphereGeometry(.125,9,7),g,0,.33,-.01,mFox);body.scale.set(.8,.85,1.75);   // slim body
+  part(new THREE.SphereGeometry(.07,7,6),g,0,.31,.16,mCream).scale.set(.7,.6,.8);                       // white chest/throat
+  const tailG=new THREE.Group();tailG.position.set(0,.34,-.2);tailG.rotation.x=-.55;g.add(tailG);
+  const tl=part(new THREE.SphereGeometry(.08,8,6),tailG,0,-.02,-.17,mFox);tl.scale.set(.8,.8,2.3);    // bushy tail
+  part(new THREE.SphereGeometry(.045,6,5),tailG,0,-.02,-.36,mCream);                                   // white tip
+  const head=new THREE.Group();head.position.set(0,.42,.19);g.add(head);
+  part(new THREE.SphereGeometry(.068,8,7),head,0,0,.01,mFox).scale.set(.9,.85,1.05);                   // small skull
+  const sn=part(new THREE.ConeGeometry(.03,.15,6),head,0,-.022,.1,mFox);sn.rotation.x=Math.PI/2;      // long sharp snout
+  part(new THREE.SphereGeometry(.014,5,4),head,0,-.022,.175,mDark);                                    // nose
+  part(new THREE.SphereGeometry(.038,6,5),head,-.04,-.03,.045,mCream).scale.set(.8,.6,.9);             // cheeks
+  part(new THREE.SphereGeometry(.038,6,5),head,.04,-.03,.045,mCream).scale.set(.8,.6,.9);
+  part(new THREE.SphereGeometry(.013,5,4),head,-.036,.018,.055,mDark);                                 // eyes
+  part(new THREE.SphereGeometry(.013,5,4),head,.036,.018,.055,mDark);
+  const eL=part(new THREE.ConeGeometry(.034,.13,4),head,-.042,.085,-.005,mFox);eL.scale.z=.5;eL.rotation.z=.38;  // big triangular ears
+  const eR=part(new THREE.ConeGeometry(.034,.13,4),head,.042,.085,-.005,mFox);eR.scale.z=.5;eR.rotation.z=-.38;
   const legs=[];
-  for(const [x,z] of [[-.06,.12],[-.06,-.12],[.06,.12],[.06,-.12]])
-    legs.push(part(new THREE.CylinderGeometry(.02,.024,.24,5).translate(0,-.12,0),g,x,.23,z,mFox));
-  return {g,head,legs,tailG,kind:'fox',anchor:head,eyeOff:new THREE.Vector3(0,.03,.12)};
+  for(const [x,z] of [[-.052,.115],[-.052,-.115],[.052,.115],[.052,-.115]])
+    legs.push(part(new THREE.CylinderGeometry(.019,.012,.27,5).translate(0,-.135,0),g,x,.27,z,mDark));  // black stockings
+  return {g,head,legs,tailG,kind:'fox',anchor:head,eyeOff:new THREE.Vector3(0,.06,.12)};
 }
 function makeDeer(stag){
   const g=new THREE.Group();
-  const body=part(new THREE.SphereGeometry(.24,10,8),g,0,.55,0,mDeer);body.scale.set(1,.92,1.85);
-  part(new THREE.SphereGeometry(.135,8,6),g,0,.47,.38,mDeer).scale.set(.85,.7,.95);      // chest
-  const neck=new THREE.Group();neck.position.set(0,.68,.38);g.add(neck);
-  part(new THREE.SphereGeometry(.088,8,7),neck,0,.15,.07,mDeer);                         // head
-  const sn=part(new THREE.ConeGeometry(.036,.13,6),neck,0,.11,.2,mDeerD);sn.rotation.x=Math.PI/2;
-  part(new THREE.SphereGeometry(.017,5,4),neck,0,.11,.26,mDark);                         // nose
-  part(new THREE.SphereGeometry(.021,5,4),neck,-.045,.18,.09,mDark);                     // big eyes
-  part(new THREE.SphereGeometry(.021,5,4),neck,.045,.18,.09,mDark);
-  const eL=part(new THREE.ConeGeometry(.026,.11,4),neck,-.07,.24,.02,mDeer);eL.rotation.z=.5;
-  const eR=part(new THREE.ConeGeometry(.026,.11,4),neck,.07,.24,.02,mDeer);eR.rotation.z=-.5;
-  if(stag)for(const s of[-1,1]){const a=new THREE.Group();a.position.set(s*.05,.26,.02);neck.add(a);
-    part(new THREE.CylinderGeometry(.012,.017,.18,4),a,0,.09,0,mDark);
-    const b1=part(new THREE.CylinderGeometry(.01,.013,.14,4),a,.05,.2,0,mDark);b1.rotation.z=-.7;
-    const b2=part(new THREE.CylinderGeometry(.01,.013,.12,4),a,-.045,.21,0,mDark);b2.rotation.z=.6;}
-  const tailG=new THREE.Group();tailG.position.set(0,.62,-.45);g.add(tailG);
-  const tl=part(new THREE.ConeGeometry(.035,.17,4),tailG,0,.04,0,mCream);tl.rotation.x=-1.25;   // white tail
+  // roe deer: slim wedge-shaped body (clearly narrower than deep), deep chest, rounded haunches
+  const body=part(new THREE.SphereGeometry(.19,10,8),g,0,.62,-.02,mDeer);body.scale.set(.72,.82,1.75);
+  part(new THREE.SphereGeometry(.13,8,6),g,0,.56,.2,mDeer).scale.set(.8,.95,.85);                    // deep chest
+  for(const s of[-1,1])part(new THREE.SphereGeometry(.07,7,6),g,s*.082,.53,-.25,mDeer).scale.set(.7,1,1.25);  // haunches, flush with the belly
+  part(new THREE.SphereGeometry(.095,8,6),g,0,.61,-.335,mCream).scale.set(.8,.9,.3);                 // white rump patch ("Mirror")
+  const tailG=new THREE.Group();tailG.position.set(0,.64,-.33);g.add(tailG);
+  part(new THREE.ConeGeometry(.015,.04,4),tailG,0,-.01,-.005,mCream).rotation.x=-1.9;                 // tiny stub, hidden in the patch
+  // a real tapered neck carrying a small wedge-shaped head
+  const neck=new THREE.Group();neck.position.set(0,.68,.27);g.add(neck);
+  part(new THREE.CylinderGeometry(.042,.06,.27,6),neck,0,.125,.035,mDeer).rotation.x=.27;
+  const head=new THREE.Group();head.position.set(0,.25,.07);neck.add(head);
+  part(new THREE.SphereGeometry(.062,8,7),head,0,0,.02,mDeer).scale.set(.85,.9,1.15);                 // narrow skull
+  const sn=part(new THREE.CylinderGeometry(.026,.042,.12,6),head,0,-.018,.105,mDeerD);sn.rotation.x=Math.PI/2; // tapering snout
+  part(new THREE.SphereGeometry(.015,5,4),head,0,-.022,.168,mDark);                                   // nose
+  part(new THREE.SphereGeometry(.0145,5,4),head,-.045,.014,.05,mDark);                                // big side eyes
+  part(new THREE.SphereGeometry(.0145,5,4),head,.045,.014,.05,mDark);
+  const eL=part(new THREE.ConeGeometry(.03,.11,4),head,-.048,.08,-.005,mDeer);eL.scale.z=.55;eL.rotation.z=.5;eL.rotation.x=-.15; // big ears
+  const eR=part(new THREE.ConeGeometry(.03,.11,4),head,.048,.08,-.005,mDeer);eR.scale.z=.55;eR.rotation.z=-.5;eR.rotation.x=-.15;
+  part(new THREE.SphereGeometry(.035,6,5),head,0,-.05,.055,mCream).scale.set(.8,.5,1);                // white throat patch
+  if(stag)for(const s of[-1,1]){const a=new THREE.Group();a.position.set(s*.028,.055,-.01);head.add(a); // short rough roe-buck antlers
+    const b=part(new THREE.CylinderGeometry(.013,.018,.17,4),a,0,.085,0,mDeerD);b.rotation.x=-.25;b.rotation.z=-s*.25;
+    const t1=part(new THREE.CylinderGeometry(.009,.012,.1,4),a,s*.03,.16,.01,mDeerD);t1.rotation.z=-s*.6;
+    const t2=part(new THREE.CylinderGeometry(.008,.011,.08,4),a,0,.19,-.03,mDeerD);t2.rotation.x=.5;}
+  // long slender legs, bottom exactly on the ground (the old model floated 5 cm)
   const legs=[];
-  for(const [x,z] of [[-.1,.28],[-.1,-.28],[.1,.28],[.1,-.28]])
-    legs.push(part(new THREE.CylinderGeometry(.026,.021,.5,5).translate(0,-.25,0),g,x,.55,z,mDeerD));
-  return {g,neck,legs,tailG,kind:'deer',anchor:neck,eyeOff:new THREE.Vector3(0,.17,.1)};
+  for(const [x,z] of [[-.085,.22],[-.085,-.24],[.085,.22],[.085,-.24]])
+    legs.push(part(new THREE.CylinderGeometry(.023,.013,.48,5).translate(0,-.24,0),g,x,.48,z,mDeer));
+  return {g,neck,head,legs,tailG,kind:'deer',anchor:neck,eyeOff:new THREE.Vector3(0,.29,.17)};
 }
 function makeDolphin(){
   const g=new THREE.Group();
@@ -146,11 +153,13 @@ function updateLand(dt,env){
 function animLand(a,dt,sleep){
   a.y=heightAt(a.x,a.z);a.g.position.set(a.x,sleep?a.y-.07:a.y,a.z);
   // animation: leg swing, tail wag, head/neck pitch (grazing = head down)
-  const t=state.T,mv=a.moving?1:0;
+  const t=state.T,mv=a.moving?1:0,k=Math.min(1,dt*6),graze=a.mode==='graze';
   a.legs.forEach((l,i)=>l.rotation.x=mv*Math.sin(t*(a.mode==='flee'?13:8)+i*1.6)*.45);
   a.tailG.rotation.y=Math.sin(t*5+a.seed)*.3*(mv?1.8:1);
-  const pitch=a.mode==='graze'?.8:sleep?1.15:Math.sin(t*1.8+a.seed)*.07;
-  const h=a.kind==='fox'?a.head:a.neck;h.rotation.x=lerp(h.rotation.x,pitch,Math.min(1,dt*6));
+  if(a.kind==='fox')a.head.rotation.x=lerp(a.head.rotation.x,graze?1.1:sleep?1.15:Math.sin(t*1.8+a.seed)*.07,k);
+  else{   // deer: the whole neck goes down to graze, the head counter-rotates so the muzzle points down-forward
+    a.neck.rotation.x=lerp(a.neck.rotation.x,graze?2.1:Math.sin(t*1.8+a.seed)*.07,k);
+    a.head.rotation.x=lerp(a.head.rotation.x,graze?-1:0,k);}
 }
 
 // ---------- birds over the clearing (perch on roof ridge / chimney at night or in rain) ----------
