@@ -25,7 +25,7 @@ function iceAt(x,z){const d=Math.hypot(x-LAKE.x,z-LAKE.z);return state.ice>=ICE_
 // cliffs and ravine walls are too steep to walk
 export function tooSteep(x0,z0,x1,z1,y=0){
   const a=floorAt(x0,z0,y),b=floorAt(x1,z1,y),d=Math.hypot(x1-x0,z1-z0)+1e-6;
-  for(const r of ROOMS)if(Math.hypot(x1-r.x,z1-r.z)<r.r+.8)return false;   // the step over a room's threshold (the floor may lie ~.75 m above the ground at the door); the wall blocks elsewhere
+  for(const r of ROOMS)if(inRoom(r,x1,z1,.8))return false;   // the step over a room's threshold (the floor may lie ~.75 m above the ground at the door); the wall blocks elsewhere
   if(Math.abs(b-a)>.45)return true;                 // no climbing onto / dropping off a storey
   if(Math.abs(x1)<6.5&&z1>-4.5&&z1<6.5)return false;
   return b-a>d*1.25||a-b>d*1.6;}
@@ -34,23 +34,39 @@ export function floorAt(x,z,y=0){
   if(Math.abs(x)<HX&&Math.abs(z)<HZ)return y>1.8?UF:GF;
   if(x>BALC.x0&&x<=BALC.x1&&Math.abs(z)<BALC.hz&&y>2)return UF;
   if(Math.abs(x)<4.6&&z>=HZ&&z<5.2)return .41;
-  for(const r of ROOMS)if(Math.hypot(x-r.x,z-r.z)<r.r)return r.floorY;
+  for(const r of ROOMS)if(inRoom(r,x,z))return r.floorY;
   return Math.max(heightAt(x,z),meshHeight(x,z),iceAt(x,z),Math.abs(x)<HX+.2&&Math.abs(z)<HZ+.2?.3:-99);}
 export function isInside(x,z){if(Math.abs(x)<4.2&&Math.abs(z)<2.95)return true;
-  for(const r of ROOMS)if(Math.hypot(x-r.x,z-r.z)<r.r-.15)return true;
+  for(const r of ROOMS)if(inRoom(r,x,z,-.15))return true;
   return false;}
-// ---------- roofed rooms (the open yurt in valley.js): a floor, a wall ring of small circles with a door gap, a roof ----------
-// (dirX,dirZ): unit direction from the centre to the door; doorW: chord width of the opening; roof: height above the floor
+// inside a room (circle radius r, or rectangle hw/hd in world axes), grown by m
+export const inRoom=(r,x,z,m=0)=>r.hw!==undefined
+  ?Math.abs(x-r.x)<r.hw+m&&Math.abs(z-r.z)<r.hd+m
+  :Math.hypot(x-r.x,z-r.z)<r.r+m;
+// ---------- roofed rooms (the open yurt in valley.js, the mountain refuge in refuge.js): a floor, walls with a door gap, a roof ----------
+// circle room: a wall ring of small circles; rect room {hw,hd}: axis-aligned wall boxes, the door gap in the wall (dirX,dirZ) points to
+// (dirX,dirZ): unit direction from the centre to the door; doorW: width of the opening; roof: height above the floor
 // under which rain and snow are hidden (covered)
 export const ROOMS=[];
-export function addRoom(x,z,r,floorY,dirX,dirZ,doorW,roof){
-  const room={x,z,r,floorY,roof},cr=.12,n=Math.ceil(6.283*r/.35);
-  for(let i=0;i<n;i++){const a=i/n*6.283,c=Math.cos(a),s=Math.sin(a);
-    if(c>0&&Math.abs(r*s)<doorW/2+cr)continue;                                     // the doorway
-    CIRCLES.push([x+r*(c*dirX-s*dirZ),z+r*(c*dirZ+s*dirX),cr]);}
+export function addRoom(x,z,r,floorY,dirX,dirZ,doorW,roof,rect){
+  const room={x,z,r,floorY,roof};
+  if(rect){
+    if(dirX&&dirZ)throw new Error('addRoom rect: the door direction must be axis-aligned');
+    const [hw,hd]=Array.isArray(rect)?rect:[rect.hw,rect.hd],t=.15,dw=doorW/2;
+    room.hw=hw;room.hd=hd;
+    const bx=(x0,x1,z0,z1)=>BOXES.push([x+x0,x+x1,z+z0,z+z1]);
+    const wallX=sx=>{if(dirX&&Math.sign(dirX)===sx){bx(sx*hw-t,sx*hw+t,-hd-t,-dw);bx(sx*hw-t,sx*hw+t,dw,hd+t);}
+      else bx(sx*hw-t,sx*hw+t,-hd-t,hd+t);};
+    const wallZ=sz=>{if(dirZ&&Math.sign(dirZ)===sz){bx(-hw-t,-dw,sz*hd-t,sz*hd+t);bx(dw,hw+t,sz*hd-t,sz*hd+t);}
+      else bx(-hw-t,hw+t,sz*hd-t,sz*hd+t);};
+    wallX(-1);wallX(1);wallZ(-1);wallZ(1);}
+  else{const cr=.12,n=Math.ceil(6.283*r/.35);
+    for(let i=0;i<n;i++){const a=i/n*6.283,c=Math.cos(a),s=Math.sin(a);
+      if(c>0&&Math.abs(r*s)<doorW/2+cr)continue;                                     // the doorway
+      CIRCLES.push([x+r*(c*dirX-s*dirZ),z+r*(c*dirZ+s*dirX),cr]);}}
   ROOMS.push(room);return room;}
 // rain drops / snow flakes at (x,y,z) are hidden: under the cabin roof or a room's roof
 export function covered(x,y,z){
   if(y<5.4&&Math.abs(x)<4.3&&z>-3.6&&z<4.8)return true;
-  for(const r of ROOMS)if(y<r.floorY+r.roof&&Math.abs(x-r.x)<r.r&&Math.abs(z-r.z)<r.r&&Math.hypot(x-r.x,z-r.z)<r.r)return true;
+  for(const r of ROOMS)if(y<r.floorY+r.roof&&inRoom(r,x,z))return true;
   return false;}

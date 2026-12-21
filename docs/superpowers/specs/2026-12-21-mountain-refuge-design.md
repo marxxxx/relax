@@ -85,3 +85,32 @@ lived-in shelter against wind, weather and night at 24 m altitude.
 ## Left to the builder
 Exact position offset from the summit, dimensions, stone/wood colours and textures, furniture layout, light
 colour/intensity/range tuning, collider spacing, candle count and placement.
+
+---
+
+# Addendum 2 (2026-12-21, review feedback): alpine Blockhaus instead of the round bothy, TDD
+
+Review feedback on the first implementation (round stone bothy): the summit cairn stood in front of the door,
+no windows were visible, the conical roof did not fit — and the user wants an **alpine mountain hut in the
+style of Austria/Switzerland/Germany, not a yurt-like round build**, with the points implemented **TDD**
+against a new test suite.
+
+## Agreed changes
+- **Style**: rectangular log Blockhaus (4.8 × 4.0 m footprint) with crossed corner notches, gabled roof
+  (ridge along the facade, ~24° pitch, eave/gable overhangs, ridge beam, purlin ends, barge boards, rafter
+  tails), boarded gable triangles, stone plinth foundation on the slope, stone chimney with smoke on the
+  south gable, porch canopy over the door, wooden steps up to the door (~0.8 m rise).
+- **Windows**: 6 real openings (2 facade flanking the door, 1 back, 1 per gable + 1 small gable window) with
+  frames, cross mullions, green shutters (facade/back) and flower boxes (facade/south gable). Panes face
+  outward only and glow with the fire at night (`env.glow` × flicker) plus a warm spill light in front —
+  visible from the trail.
+- **Cairn**: the big summit cairn moves off the summit point (`SUMMIT_CAIRN_OFF` in `world.js`, placed by
+  `props.js`) so it never blocks the door; `tools/refuge-check.mjs` asserts the clearance.
+- **Site**: centre `SUMMITS[0] + (3, −3)`, door facing world −x (west, toward the north trail) — chosen by
+  probing the terrain: flattest walkable spot near the trail with a walkable approach and the facade visible
+  from the trail. Floor lies on the highest ground under the footprint (adapts to the device terrain grid).
+- **TDD**: new pure module `web/js/refugePlan.js` (all layout math, no three, no rnd) + new suite
+  `tools/refuge-check.mjs [--mobile]` (site, courses, gable boards, roof, cairn clearance, rectangular room
+  collision, source invariants). `collision.js` `addRoom` gained an optional 9th argument `rect={hw,hd}`:
+  axis-aligned wall boxes with the door gap (circle rooms unchanged). `refuge.js` only builds meshes from
+  the plan. All existing checks plus ground-check (both grids) stay green; world layout unchanged (no rnd).
