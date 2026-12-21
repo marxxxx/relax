@@ -39,6 +39,7 @@ const PO=await step(.5,()=>load('./post.js'));
 const ST=await step(.5,()=>load('./state.js'));
 const AN=await step(1,()=>load('./animals.js'));
 const VA=await step(14.5,()=>load('./valley.js'));   // LAST world module on purpose: keeps the seeded rnd() layout of the world above unchanged
+const RF=await step(.5,()=>load('./refuge.js'));    // mountain refuge; uses no rnd()
 const XR=await step(.5,()=>load('./xr.js'));       // VR mode; uses no rnd()
 const SA=await step(.5,()=>load('./save.js'));     // restores the saved view, weather and time; uses no rnd()
 const {camera,renderer,scene}=R,{WU}=MA,{state,SPEEDS}=ST,{player,setMode}=CO,{animals}=AN;
@@ -58,6 +59,7 @@ function tick(dt){
   PR.updatePrecipitation(dt,env);
   AN.updateAnimals(dt,env);
   VA.updateValley(dt,env);
+  RF.updateRefuge(dt,env);
   CO.updateCamera(dt);
   XR.updateXR(dt);
   AU.updateAudio(dt,env);

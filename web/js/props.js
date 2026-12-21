@@ -1,7 +1,7 @@
 // Rocks, cliff boulders, driftwood, the rope-lined ravine path and the cairn-marked mountain trails.
 import * as THREE from './three.js';
 import {rnd,hash} from './util.js';
-import {LAKE,SEA,GULLY,MTRAILS,SUMMITS,coastEdge,heightAt,meshHeight,pathDist,settle,onGround,footY} from './world.js';
+import {LAKE,SEA,GULLY,MTRAILS,SUMMITS,SUMMIT_CAIRN_OFF,coastEdge,heightAt,meshHeight,pathDist,settle,onGround,footY} from './world.js';
 import {scene} from './renderer.js';
 import {std,weatherize} from './materials.js';
 import {CIRCLES} from './collision.js';
@@ -58,8 +58,8 @@ MTRAILS.forEach((t,ti)=>{const pts=t.pts;
     const st=[];for(let k=0;k<n;k++){const ss=s*(1-k*.26);
       const m=add(new THREE.DodecahedronGeometry(ss,0),cairnMat,x,y+.3*k+ss*.45,z,scene);m.rotation.set(k,k*1.7,k*.6);st.push(m);}
     settle(st,s*.1);onGround(st[0],'rest','cairn');CIRCLES.push([x,z,.3]);}});
-for(const s of SUMMITS){
-  const x=s[0],z=s[1],y=meshHeight(x,z);
+for(const [si,s] of SUMMITS.entries()){
+  const [ox,oz]=SUMMIT_CAIRN_OFF[si]||[0,0],x=s[0]+ox,z=s[1]+oz,y=meshHeight(x,z);
   const st=[];for(let j=0;j<4;j++){const ss=.55-j*.11;
     const m=add(new THREE.DodecahedronGeometry(ss,0),cairnMat,x,y+.55*j+ss*.4,z,scene);m.rotation.set(j*1.3,j*2.1,j*.7);st.push(m);}
   settle(st,.055);onGround(st[0],'rest','cairn');CIRCLES.push([x,z,.45]);}

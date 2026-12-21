@@ -86,6 +86,9 @@ export const MTRAILS=TRAIL_CTRL.map(ctrl=>{
   const last=t.pts[t.pts.length-1];
   SUMMITS.push([last[0],last[1],last[2]]);
   return t;});
+// the big summit cairns (props.js) stand off the summit point: the first one steps aside so it never
+// blocks the mountain refuge door (refugePlan.js checks the clearance); the others stay on the point
+export const SUMMIT_CAIRN_OFF=[[-3.0,.5],[0,0],[0,0]];
 
 // ---------- the far world beyond the ring: rivers and the pass trail down to the yurt plain ----------
 // Catmull-Rom control points (a meander bend is inserted between each pair), mean half-width w, channel depth D.
