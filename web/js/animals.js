@@ -125,7 +125,7 @@ function rideLand(a,dt,inp){
 function updateLand(dt,env){
   const fp=state.mode==='fp';
   for(const a of land){
-    if(!a.g.visible)continue;
+    if(!a.shown)continue;
     if(a===state.rider){rideLand(a,dt,moveAxes());animLand(a,dt,false);continue;}
     const pd=fp?Math.hypot(player.x-a.x,player.z-a.z):1e9,fr=a.kind==='fox'?6:8;
     if(pd<fr){a.mode='flee';a.flee=2.6;const d=Math.max(.001,pd);
@@ -176,7 +176,7 @@ function rideFly(b,dt,inp){
 function updateBirds(dt,env){
   const t=state.T,hide=env.night>.55||cur.rain>.55||cur.storm>.4;
   for(const b of birds){
-    if(!b.g.visible)continue;
+    if(!b.shown)continue;
     if(b===state.rider){rideFly(b,dt,moveAxes());continue;}
     b.ph+=b.w*dt*(.6+cur.wind*.8);
     let tx=b.cx+Math.cos(b.ph)*b.r,ty=b.cy+Math.sin(b.ph*2.1)*.9,tz=b.cz+Math.sin(b.ph)*b.r;
@@ -201,7 +201,7 @@ for(let i=0;i<NG;i++){const z=-130+rnd()*190;
 function updateGulls(dt){
   const t=state.T;
   for(const g of gulls){
-    if(!g.g.visible)continue;
+    if(!g.shown)continue;
     if(g===state.rider){rideFly(g,dt,moveAxes());continue;}
     g.ph+=g.w*dt*(.6+cur.wind);
     const k=Math.min(1,dt*1.6),p=g.g.position,ox=p.x,oz=p.z;
@@ -229,7 +229,7 @@ function burst(x,z,n){for(let i=0;i<n;i++){const s=spData[spI++%SP];s.life=0;s.x
 function updateDolphins(dt){
   const t=state.T;
   for(const d of dolphins){
-    if(!d.g.visible)continue;
+    if(!d.shown)continue;
     const p=d.g.position;
     if(d.jump){
       d.jt+=dt;const u=Math.min(1,d.jt/1.2);
@@ -270,11 +270,12 @@ function release(a){const p=a.g.position;
   a.cx=p.x-Math.cos(a.ph)*a.r;a.cz=p.z-Math.sin(a.ph)*a.r;if(a.cy!==undefined)a.cy=p.y;}
 export function updateAnimals(dt,env){
   const f=state.animalFrac,nB=Math.round(f*NB),nG=Math.round(f*NG),nD=Math.round(f*ND),nL=f<=0?0:1+Math.round(f*(land.length-1));
-  birds.forEach((b,i)=>b.g.visible=i<nB);
-  gulls.forEach((g,i)=>g.g.visible=i<nG&&cur.storm<.75);
-  dolphins.forEach((d,i)=>d.g.visible=i<nD);
-  land.forEach((a,i)=>a.g.visible=i<nL);
-  if(state.rider&&!state.rider.g.visible)state.rider=null;   // ridden animal hidden by the slider -> back to plain fp
+  const rid=a=>state.xr&&a===state.rider;   // ridden in VR: active in the world, but not rendered (the rig sits at its eye)
+  birds.forEach((b,i)=>{b.shown=i<nB;b.g.visible=b.shown&&!rid(b);});
+  gulls.forEach((g,i)=>{g.shown=i<nG&&cur.storm<.75;g.g.visible=g.shown&&!rid(g);});
+  dolphins.forEach((d,i)=>{d.shown=i<nD;d.g.visible=d.shown&&!rid(d);});
+  land.forEach((a,i)=>{a.shown=i<nL;a.g.visible=a.shown&&!rid(a);});
+  if(state.rider&&!state.rider.shown)state.rider=null;   // ridden animal hidden by the slider/storm -> back to plain fp
   if(ridden!==state.rider){if(ridden)release(ridden);ridden=state.rider;rideCtl.jump=false;}
   syncBtns();
   updateBirds(dt,env);updateGulls(dt);updateLand(dt,env);updateDolphins(dt);
@@ -294,12 +295,13 @@ export function updateAnimals(dt,env){
 
 // ---------- UI: one first-person button per kind below the "Tiere" slider ----------
 const ALL=[...land,...birds,...gulls,...dolphins];
+for(const a of ALL)a.shown=true;   // until the first updateAnimals frame assigns it (syncBtns runs at init)
 const KINDS=[{id:'fox',icon:'🦊',name:'Fuchs'},{id:'deer',icon:'🦌',name:'Reh'},{id:'bird',icon:'🐦',name:'Vogel'},
   {id:'gull',icon:'🕊️',name:'Möwe'},{id:'dolphin',icon:'🐬',name:'Delfin'}]
   .map(k=>({...k,arr:ALL.filter(a=>a.kind===k.id)}));
-const vis=k=>k.arr.filter(a=>a.g.visible);
+const vis=k=>k.arr.filter(a=>a.shown);
 function syncBtns(){for(const k of KINDS){k.btn.disabled=!vis(k).length;
-  k.btn.setAttribute('aria-pressed',!!(state.rider&&state.rider.kind===k.id&&state.rider.g.visible)+'');}}
+  k.btn.setAttribute('aria-pressed',!!(state.rider&&state.rider.kind===k.id&&state.rider.shown)+'');}}
 const HOW={land:['W A S D zum Laufen, Shift zum Rennen','Joystick zum Laufen'],fly:['W A S D zum Fliegen, Leertaste/Q steigen/sinken, Ziehen zum Neigen','Joystick zum Fliegen, Ziehen zum Steigen/Sinken'],
   swim:['W A S D zum Schwimmen, Leertaste zum Springen','Joystick zum Schwimmen, Tippen zum Springen']};
 function attach(a){if(state.mode!=='fp')setMode('fp');state.rider=a;state.watch=null;rideCtl.turn=0;rideCtl.pitch=0;
@@ -318,4 +320,4 @@ function onKind(k){const v=vis(k);if(!v.length)return;
 syncBtns();
 // for the VR menu (vrmenu.js via xr.js): ride a kind (again = next animal of that kind), and whether any animal of a kind is shown
 export const rideKind=id=>{const k=KINDS.find(k=>k.id===id);if(k)onKind(k);};
-export const kindOn=id=>{for(const a of ALL)if(a.kind===id&&a.g.visible)return true;return false;};   // per frame while the VR menu is open: no allocation
+export const kindOn=id=>{for(const a of ALL)if(a.kind===id&&a.shown)return true;return false;};   // per frame while the VR menu is open: no allocation
