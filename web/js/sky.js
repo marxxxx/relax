@@ -40,14 +40,22 @@ export const sky=new THREE.Mesh(new THREE.SphereGeometry(1600,48,24),new THREE.S
     float s=h31(sp);
     float tw=0.6+0.4*sin(uTime*2.0+s*60.0);
     col+=vec3(1.0)*step(0.9975,s)*tw*uStars*smoothstep(0.0,0.25,y);
-    // aurora borealis: wavy green/teal band in the night sky
+    // aurora borealis: wavy band morphing green -> teal -> violet with altitude and drifting patches
     float au=uAurora*uStars*(1.0-uCloud*0.7);
     if(au>0.01&&y>0.05){
       vec2 ap=vec2(d.x*3.0+uTime*0.02,y*8.0-uTime*0.05);
       float band=fbm(ap*1.5);
       float ray=fbm(ap*vec2(8.0,2.0)+uTime*0.03);
       float aur=smoothstep(0.3,0.7,band)*smoothstep(0.1,0.5,y)*(1.0-smoothstep(0.6,0.9,y));
-      vec3 auCol=mix(vec3(0.1,0.8,0.4),vec3(0.2,0.5,0.9),ray);
+      // altitude gradient: bright green low, teal mid, violet high (real aurora: OI 557nm low, N2 violet high)
+      float alt=smoothstep(0.1,0.7,y);
+      vec3 auCol=mix(vec3(0.1,0.9,0.3),vec3(0.1,0.7,0.6),smoothstep(0.0,0.5,alt));
+      auCol=mix(auCol,vec3(0.5,0.2,0.9),smoothstep(0.4,1.0,alt));
+      // slow drifting violet/magenta patches (active regions)
+      float vp=fbm(ap*0.8+vec2(uTime*0.013,uTime*0.007));
+      auCol=mix(auCol,vec3(0.6,0.15,0.8),smoothstep(0.5,0.8,vp)*0.7);
+      // bright ray cores tint toward violet-white
+      auCol=mix(auCol,vec3(0.7,0.3,1.0),ray*ray*0.5);
       col+=auCol*aur*au*(0.6+0.4*ray);
     }
     // painted cloud layer
