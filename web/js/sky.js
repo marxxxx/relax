@@ -40,23 +40,32 @@ export const sky=new THREE.Mesh(new THREE.SphereGeometry(1600,48,24),new THREE.S
     float s=h31(sp);
     float tw=0.6+0.4*sin(uTime*2.0+s*60.0);
     col+=vec3(1.0)*step(0.9975,s)*tw*uStars*smoothstep(0.0,0.25,y);
-    // aurora borealis: wavy band morphing green -> teal -> violet with altitude and drifting patches
+    // aurora borealis: dynamic dancing band — fast rippling rays, pulsing brightness, morphing colors
     float au=uAurora*uStars*(1.0-uCloud*0.7);
     if(au>0.01&&y>0.05){
-      vec2 ap=vec2(d.x*3.0+uTime*0.02,y*8.0-uTime*0.05);
+      // band shape: fast horizontal drift + vertical undulation that ripples like a curtain in wind
+      float undulate=sin(d.x*4.0+uTime*0.8)*0.15+sin(d.x*7.0-uTime*1.3)*0.08;
+      vec2 ap=vec2(d.x*3.0+uTime*0.15,y*8.0-uTime*0.4+undulate);
       float band=fbm(ap*1.5);
-      float ray=fbm(ap*vec2(8.0,2.0)+uTime*0.03);
+      // rays: fast vertical dancing, almost flickering
+      float ray=fbm(ap*vec2(8.0,2.0)+vec2(uTime*0.1,uTime*0.6));
+      float ray2=fbm(ap*vec2(12.0,3.0)-vec2(uTime*0.2,uTime*0.9));
+      float rays=ray*0.6+ray2*0.4;
       float aur=smoothstep(0.3,0.7,band)*smoothstep(0.1,0.5,y)*(1.0-smoothstep(0.6,0.9,y));
-      // altitude gradient: bright green low, teal mid, violet high (real aurora: OI 557nm low, N2 violet high)
+      // brightness pulsing: multiple sine waves at different frequencies (auroral flicker)
+      float pulse=0.7+0.3*sin(uTime*2.1+d.x*5.0)*sin(uTime*1.7+y*10.0)+0.15*sin(uTime*4.3+d.x*12.0);
+      // altitude gradient: bright green low, teal mid, violet high
       float alt=smoothstep(0.1,0.7,y);
       vec3 auCol=mix(vec3(0.1,0.9,0.3),vec3(0.1,0.7,0.6),smoothstep(0.0,0.5,alt));
       auCol=mix(auCol,vec3(0.5,0.2,0.9),smoothstep(0.4,1.0,alt));
-      // slow drifting violet/magenta patches (active regions)
-      float vp=fbm(ap*0.8+vec2(uTime*0.013,uTime*0.007));
-      auCol=mix(auCol,vec3(0.6,0.15,0.8),smoothstep(0.5,0.8,vp)*0.7);
-      // bright ray cores tint toward violet-white
-      auCol=mix(auCol,vec3(0.7,0.3,1.0),ray*ray*0.5);
-      col+=auCol*aur*au*(0.6+0.4*ray);
+      // fast drifting violet/magenta patches (active regions that form and dissolve)
+      float vp=fbm(ap*0.8+vec2(uTime*0.08,uTime*0.05));
+      float vp2=fbm(ap*1.3-vec2(uTime*0.12,uTime*0.03));
+      float violetMix=smoothstep(0.45,0.75,vp)*0.6+smoothstep(0.55,0.85,vp2)*0.4;
+      auCol=mix(auCol,vec3(0.6,0.15,0.8),violetMix);
+      // bright ray cores tint toward violet-white, flickering
+      auCol=mix(auCol,vec3(0.7,0.3,1.0),rays*rays*0.6);
+      col+=auCol*aur*au*pulse*(0.5+0.5*rays);
     }
     // painted cloud layer
     if(y>-0.02){
