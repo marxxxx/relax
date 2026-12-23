@@ -5,7 +5,7 @@ import {WU} from './materials.js';
 // ---------- sky ----------
 export const skyU={uTop:{value:new THREE.Color()},uHor:{value:new THREE.Color()},uSunCol:{value:new THREE.Color()},
   uSun:{value:new THREE.Vector3(0,1,0)},uStars:{value:0},uCloud:{value:0},uFlash:{value:0},uTime:WU.uTime,
-  uCloudLit:{value:new THREE.Color()},uCloudDark:{value:new THREE.Color()},uWindOff:{value:0},uOct:{value:5},...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)};   // fog (+grade) uniforms: built-in path   // uOct: cloud octaves (VR may drop to 3, xr.js)
+  uCloudLit:{value:new THREE.Color()},uCloudDark:{value:new THREE.Color()},uWindOff:{value:0},uOct:{value:5},uAurora:{value:0},...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)};   // fog (+grade) uniforms: built-in path   // uOct: cloud octaves (VR may drop to 3, xr.js)
 export const sky=new THREE.Mesh(new THREE.SphereGeometry(1600,48,24),new THREE.ShaderMaterial({
   uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:true,defines:{FOG_SKY:''},   // fog: built-in path only (post.js fogs the sky itself)
   vertexShader:`varying vec3 vDir;
@@ -14,7 +14,7 @@ export const sky=new THREE.Mesh(new THREE.SphereGeometry(1600,48,24),new THREE.S
   #include <fog_vertex>
   }`,
   fragmentShader:`
-  uniform vec3 uTop,uHor,uSunCol,uSun,uCloudLit,uCloudDark;uniform float uStars,uCloud,uFlash,uTime,uWindOff,uOct;varying vec3 vDir;
+  uniform vec3 uTop,uHor,uSunCol,uSun,uCloudLit,uCloudDark;uniform float uStars,uCloud,uFlash,uTime,uWindOff,uOct,uAurora;varying vec3 vDir;
   #include <fog_pars_fragment>
   float h31(vec3 p){p=fract(p*0.3183099+.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
   float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -40,6 +40,40 @@ export const sky=new THREE.Mesh(new THREE.SphereGeometry(1600,48,24),new THREE.S
     float s=h31(sp);
     float tw=0.6+0.4*sin(uTime*2.0+s*60.0);
     col+=vec3(1.0)*step(0.9975,s)*tw*uStars*smoothstep(0.0,0.25,y);
+    // aurora borealis: fast dancing curtains — thin flickering rays, turbulent edges, rapid color shifts
+    float au=uAurora*uStars*(1.0-uCloud*0.7);
+    if(au>0.01&&y>0.05){
+      // fast turbulent band edge: high-freq noise evolving quickly, plus sharp vertical undulation
+      float undulate=sin(d.x*8.0+uTime*3.0)*0.2+sin(d.x*15.0-uTime*5.0)*0.1+sin(d.x*23.0+uTime*7.0)*0.05;
+      vec2 ap=vec2(d.x*6.0+uTime*0.8,y*12.0-uTime*2.0+undulate);
+      // band shape: high-frequency turbulence, fast evolution
+      float band=fbm(ap*vec2(3.0,1.5)+vec2(uTime*0.5,uTime*0.3));
+      float bandEdge=smoothstep(0.35,0.65,band);
+      // thin vertical rays: very high x-frequency, stretched in y, moving fast upward
+      float ray1=fbm(vec2(d.x*30.0+uTime*2.0,y*4.0-uTime*4.0));
+      float ray2=fbm(vec2(d.x*45.0-uTime*3.0,y*6.0-uTime*6.0));
+      float ray3=fbm(vec2(d.x*60.0+uTime*4.0,y*3.0-uTime*3.0));
+      float rays=ray1*0.5+ray2*0.3+ray3*0.2;
+      // rapid flicker: high-frequency brightness noise
+      float flicker=0.6+0.4*fbm(vec2(d.x*20.0+uTime*8.0,y*15.0-uTime*10.0));
+      float aur=bandEdge*smoothstep(0.1,0.5,y)*(1.0-smoothstep(0.6,0.9,y));
+      // brightness: fast pulsing + flicker
+      float pulse=0.5+0.5*sin(uTime*6.0+d.x*15.0)*sin(uTime*4.0+y*20.0);
+      float brightness=aur*(0.3+0.7*pulse)*flicker*(0.4+0.6*rays);
+      // altitude gradient: green low, teal mid, violet high
+      float alt=smoothstep(0.1,0.7,y);
+      vec3 auCol=mix(vec3(0.1,0.9,0.3),vec3(0.1,0.7,0.6),smoothstep(0.0,0.5,alt));
+      auCol=mix(auCol,vec3(0.5,0.2,0.9),smoothstep(0.4,1.0,alt));
+      // fast morphing violet patches: high-freq, fast evolution
+      float vp=fbm(vec2(d.x*10.0+uTime*1.5,y*8.0-uTime*1.0));
+      float vp2=fbm(vec2(d.x*18.0-uTime*2.0,y*12.0+uTime*0.8));
+      float violetMix=smoothstep(0.4,0.7,vp)*0.5+smoothstep(0.5,0.8,vp2)*0.5;
+      auCol=mix(auCol,vec3(0.6,0.15,0.8),violetMix);
+      // hot ray cores: violet-white, flickering fast
+      float core=smoothstep(0.6,0.9,rays)*flicker;
+      auCol=mix(auCol,vec3(0.8,0.4,1.0),core*0.7);
+      col+=auCol*brightness*au*1.5;
+    }
     // painted cloud layer
     if(y>-0.02){
       vec2 cp=d.xz/(max(y,0.0)+0.13)*0.9+vec2(uWindOff,uWindOff*0.35);

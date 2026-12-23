@@ -1,4 +1,4 @@
-// VR menu: weather and animals on one canvas panel, opened by the feet look (xr.js). Gaze dwell (PICK_T) or tap picks a button.
+// VR menu: weather, aurora and animals on one canvas panel, opened by the feet look (xr.js). Gaze dwell (PICK_T) or tap picks a button.
 // The panel hangs in the rig (it travels with you while riding, but never turns with the head); one canvas, redrawn only on change.
 import * as THREE from './three.js';
 import {rig} from './renderer.js';
@@ -16,18 +16,18 @@ const panel=new THREE.Mesh(new THREE.PlaneGeometry(PW,PH),hud({map:tex}));
 panel.name='vrmenu';panel.renderOrder=992;panel.frustumCulled=false;panel.visible=false;panel.rotation.order='YXZ';rig.add(panel);
 const bar=new THREE.Mesh(new THREE.PlaneGeometry(1,1),hud({color:0xffb347,opacity:.95}));   // dwell progress under the hovered button
 bar.renderOrder=993;bar.frustumCulled=false;bar.visible=false;panel.add(bar);
-const ps=mkPick(),en=ITEMS.map(()=>true),key=ITEMS.map(()=>0);let hov=-2,dHov=-9,dW='',dRd=0;   // en/key: preallocated (no per-frame garbage)
+const ps=mkPick(),en=ITEMS.map(()=>true),key=ITEMS.map(()=>0);let hov=-2,dHov=-9,dW='',dRd=0,dA=null;   // en/key: preallocated (no per-frame garbage)
 
 // ---------- drawing ----------
 const rr=(x,y,w,h,r)=>{cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h);};
-function enabled(){const rd=!!menuHooks.riding();for(let i=0;i<ITEMS.length;i++){const it=ITEMS[i];en[i]=it.type==='w'||it.id==='close'||(it.id==='off'?rd:menuHooks.kindOn(it.id));}return en;}
-// redraw only when what it shows changes: the outlined button (none off the panel or in the gaps), the active weather, the ridden kind, the enabled set
-function draw(en,force){const rd=menuHooks.riding(),h=hov>=0&&en[hov]?hov:-1;let ch=force||h!==dHov||state.wKey!==dW||rd!==dRd;
+function enabled(){const rd=!!menuHooks.riding();for(let i=0;i<ITEMS.length;i++){const it=ITEMS[i];en[i]=it.type==='w'||it.type==='t'||it.id==='close'||(it.id==='off'?rd:menuHooks.kindOn(it.id));}return en;}
+// redraw only when what it shows changes: the outlined button (none off the panel or in the gaps), the active weather, aurora, the ridden kind, the enabled set
+function draw(en,force){const rd=menuHooks.riding(),h=hov>=0&&en[hov]?hov:-1;let ch=force||h!==dHov||state.wKey!==dW||state.aurora!==dA||rd!==dRd;
   for(let i=0;i<en.length;i++)if(key[i]!==+en[i]){key[i]=+en[i];ch=true;}
-  if(!ch)return;dHov=h;dW=state.wKey;dRd=rd;
+  if(!ch)return;dHov=h;dW=state.wKey;dRd=rd;dA=state.aurora;
   cx.clearRect(0,0,CW,CH);cx.fillStyle='rgba(16,20,19,.82)';rr(0,0,CW,CH,40);cx.fill();
   cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#f3efe4';cx.font='700 46px Fraunces, Georgia, serif';cx.fillText('Menü',CW/2,50);
-  ITEMS.forEach((it,i)=>{const on=it.type==='w'?state.wKey===it.id:it.type==='a'&&rd===it.id;
+  ITEMS.forEach((it,i)=>{const on=it.type==='w'?state.wKey===it.id:it.type==='a'?rd===it.id:it.type==='t'&&state.aurora;
     cx.globalAlpha=en[i]?1:.35;cx.fillStyle=on?'#f3efe4':'rgba(243,239,228,.13)';rr(it.x,it.y,it.w,it.h,26);cx.fill();
     if(i===hov&&en[i]){cx.lineWidth=6;cx.strokeStyle='#ffb347';cx.stroke();}
     cx.fillStyle=on?'#101413':'#f3efe4';cx.font='600 38px Karla, system-ui, sans-serif';
@@ -42,6 +42,7 @@ export function closeMenu(){MENU.open=panel.visible=bar.visible=false;hov=-2;}
 function act(i){const it=ITEMS[i];
   if(it.type==='w'){state.wKey=it.id;if(it.id==='gewitter')state.nextBolt=state.T+2.5;}   // as the panel chips (ui.js)
   else if(it.type==='a')menuHooks.ride(it.id);
+  else if(it.type==='t'){state.aurora=!state.aurora;bar.visible=false;draw(enabled(),true);return;}   // keep the menu open so the switch state stays visible
   else if(it.id==='off')menuHooks.dismount();
   closeMenu();}
 

@@ -44,6 +44,8 @@ const ids=t=>ITEMS.filter(it=>it.type===t).map(it=>it.id);
 ok(JSON.stringify(ids('w'))===JSON.stringify(Object.keys(W)),`weather items = the presets of W (${ids('w')})`);
 ok(JSON.stringify(ids('a'))===JSON.stringify(['fox','deer','bird','gull','dolphin']),`animal items = fox deer bird gull dolphin (${ids('a')})`);
 ok(JSON.stringify(ids('x'))===JSON.stringify(['off','close']),`action items = off close (${ids('x')})`);
+ok(JSON.stringify(ids('t'))===JSON.stringify(['aurora']),`toggle items = aurora (${ids('t')})`);
+ok(ITEMS.some(it=>it.id==='aurora'&&it.type==='t'&&it.label==='Aurora'&&it.icon==='🌌'),`aurora toggle uses the desktop label and icon`);
 ok(ITEMS.every(it=>it.label&&it.x>=0&&it.y>=0&&it.x+it.w<=1024&&it.y+it.h<=640),`every item has a label and lies inside the 1024×640 canvas`);
 {let ov=0;for(let a=0;a<ITEMS.length;a++)for(let b=a+1;b<ITEMS.length;b++){const p=ITEMS[a],q=ITEMS[b];
   if(p.x<q.x+q.w&&q.x<p.x+p.w&&p.y<q.y+q.h&&q.y<p.y+p.h)ov++;}ok(ov===0,`no two items overlap (${ov})`);}
