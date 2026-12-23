@@ -18,12 +18,13 @@ export function pick(s,i,en,dt){
   s.p+=dt/PICK_T;if(s.p>=1-1e-9){s.p=0;s.lock=i;return i;}
   return -1;}
 
-// ---------- layout in canvas pixels (CW×CH): title band, weather 4+3, animals 5, Absteigen / Schließen ----------
+// ---------- layout in canvas pixels (CW×CH): title band, weather 4+3, animals 5, Absteigen / Aurora / Schließen ----------
 const row=(list,type,y,w,x0,gap=16)=>list.map(([id,icon,label],k)=>({id,type,icon,label,x:x0+k*(w+gap),y,w,h:104}));
 export const ITEMS=[
   ...row([['klar','☀️','Klar'],['wolken','⛅','Bewölkt'],['regen','🌧️','Regen'],['gewitter','⛈️','Gewitter']],'w',96,228,32),
   ...row([['sturm','💨','Sturm'],['schnee','❄️','Schnee'],['nebel','🌫️','Nebel']],'w',214,228,154),
   ...row([['fox','🦊','Fuchs'],['deer','🦌','Reh'],['bird','🐦','Vogel'],['gull','🕊️','Möwe'],['dolphin','🐬','Delfin']],'a',346,179,32,16.25),
   {id:'off',type:'x',icon:'',label:'Absteigen',x:32,y:486,w:300,h:104},
+  {id:'aurora',type:'t',icon:'🌌',label:'Aurora',x:362,y:486,w:300,h:104},
   {id:'close',type:'x',icon:'',label:'Schließen',x:CW-32-300,y:486,w:300,h:104}];
 export function hitItem(u,v){const x=u*CW,y=v*CH;return ITEMS.findIndex(it=>x>=it.x&&x<it.x+it.w&&y>=it.y&&y<it.y+it.h);}
