@@ -14,6 +14,7 @@ export function writeSave(){
   const s={player:viewState(),                                    // x/z = ground plane (world units), y = height
     weather:{preset:state.wKey,snow:+state.snowCover.toFixed(3),ice:+state.ice.toFixed(3)},   // key of W; snow cover and lake ice 0..1
     time:{hour:+state.hour.toFixed(3),real:now.toISOString()},    // hour = in-game time of day
+    aurora:state.aurora,
     savedAt:now.toISOString()};
   try{localStorage.setItem(KEY,JSON.stringify(s));state.savedAt=now;}catch(e){}}
 export function updateSave(){const t=performance.now();if(t-last>=1000){last=t;writeSave();}}   // wall clock: tick's dt is clamped
@@ -31,6 +32,7 @@ export const restored=readSave();
 if(restored){const S=restored,t=S.time||{},w=S.weather||{};
   if(isFinite(t.hour))state.hour=((t.hour%24)+24)%24;
   if(W[w.preset])state.wKey=w.preset;
+  state.aurora=!!S.aurora;state.auroraFade=state.aurora?1:0;
   Object.assign(cur,W[state.wKey]);state.wet=cur.rain;   // start in the saved weather instead of blending in from 'klar'
   state.snowCover=clamp(Number.isFinite(w.snow)?w.snow:cur.snow,0,1);state.ice=clamp(Number.isFinite(w.ice)?w.ice:cur.snow,0,1);   // before setView: findGround needs the ice
   thawAway(state,(Date.now()-Date.parse(t.real||S.savedAt))/1000,cur);   // snow and ice went on thawing while the app was closed

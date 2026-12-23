@@ -5,7 +5,7 @@ import {WU} from './materials.js';
 // ---------- sky ----------
 export const skyU={uTop:{value:new THREE.Color()},uHor:{value:new THREE.Color()},uSunCol:{value:new THREE.Color()},
   uSun:{value:new THREE.Vector3(0,1,0)},uStars:{value:0},uCloud:{value:0},uFlash:{value:0},uTime:WU.uTime,
-  uCloudLit:{value:new THREE.Color()},uCloudDark:{value:new THREE.Color()},uWindOff:{value:0},uOct:{value:5},...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)};   // fog (+grade) uniforms: built-in path   // uOct: cloud octaves (VR may drop to 3, xr.js)
+  uCloudLit:{value:new THREE.Color()},uCloudDark:{value:new THREE.Color()},uWindOff:{value:0},uOct:{value:5},uAurora:{value:0},...THREE.UniformsUtils.clone(THREE.UniformsLib.fog)};   // fog (+grade) uniforms: built-in path   // uOct: cloud octaves (VR may drop to 3, xr.js)
 export const sky=new THREE.Mesh(new THREE.SphereGeometry(1600,48,24),new THREE.ShaderMaterial({
   uniforms:skyU,side:THREE.BackSide,depthWrite:false,fog:true,defines:{FOG_SKY:''},   // fog: built-in path only (post.js fogs the sky itself)
   vertexShader:`varying vec3 vDir;
@@ -14,7 +14,7 @@ export const sky=new THREE.Mesh(new THREE.SphereGeometry(1600,48,24),new THREE.S
   #include <fog_vertex>
   }`,
   fragmentShader:`
-  uniform vec3 uTop,uHor,uSunCol,uSun,uCloudLit,uCloudDark;uniform float uStars,uCloud,uFlash,uTime,uWindOff,uOct;varying vec3 vDir;
+  uniform vec3 uTop,uHor,uSunCol,uSun,uCloudLit,uCloudDark;uniform float uStars,uCloud,uFlash,uTime,uWindOff,uOct,uAurora;varying vec3 vDir;
   #include <fog_pars_fragment>
   float h31(vec3 p){p=fract(p*0.3183099+.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
   float h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -40,6 +40,16 @@ export const sky=new THREE.Mesh(new THREE.SphereGeometry(1600,48,24),new THREE.S
     float s=h31(sp);
     float tw=0.6+0.4*sin(uTime*2.0+s*60.0);
     col+=vec3(1.0)*step(0.9975,s)*tw*uStars*smoothstep(0.0,0.25,y);
+    // aurora borealis: wavy green/teal band in the night sky
+    float au=uAurora*uStars*(1.0-uCloud*0.7);
+    if(au>0.01&&y>0.05){
+      vec2 ap=vec2(d.x*3.0+uTime*0.02,y*8.0-uTime*0.05);
+      float band=fbm(ap*1.5);
+      float ray=fbm(ap*vec2(8.0,2.0)+uTime*0.03);
+      float aur=smoothstep(0.3,0.7,band)*smoothstep(0.1,0.5,y)*(1.0-smoothstep(0.6,0.9,y));
+      vec3 auCol=mix(vec3(0.1,0.8,0.4),vec3(0.2,0.5,0.9),ray);
+      col+=auCol*aur*au*(0.6+0.4*ray);
+    }
     // painted cloud layer
     if(y>-0.02){
       vec2 cp=d.xz/(max(y,0.0)+0.13)*0.9+vec2(uWindOff,uWindOff*0.35);
