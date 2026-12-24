@@ -38,8 +38,9 @@ const UI=await step(.5,()=>load('./ui.js'));
 const PO=await step(.5,()=>load('./post.js'));
 const ST=await step(.5,()=>load('./state.js'));
 const AN=await step(1,()=>load('./animals.js'));
-const VA=await step(14.5,()=>load('./valley.js'));   // LAST world module on purpose: keeps the seeded rnd() layout of the world above unchanged
+const VA=await step(14,()=>load('./valley.js'));   // LAST world module on purpose: keeps the seeded rnd() layout of the world above unchanged
 const RF=await step(.5,()=>load('./refuge.js'));    // mountain refuge; uses no rnd()
+const SG=await step(.5,()=>load('./stargreet.js')); // star greeting in the night sky; uses no rnd()
 const XR=await step(.5,()=>load('./xr.js'));       // VR mode; uses no rnd()
 const SA=await step(.5,()=>load('./save.js'));     // restores the saved view, weather and time; uses no rnd()
 const {camera,renderer,scene}=R,{WU}=MA,{state,SPEEDS}=ST,{player,setMode}=CO,{animals}=AN;
@@ -52,6 +53,7 @@ function tick(dt){
 
   WE.updateWeather(dt);
   const env=EN.updateEnvironment(dt);
+  SG.updateStarGreet(dt);
   WE.updateSnow(dt,gh,env);
   SE.updateSea(env);
   TE.updateLake(dt,env);
