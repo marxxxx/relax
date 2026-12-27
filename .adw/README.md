@@ -202,3 +202,25 @@ It also turns off the capability hardening in `runArgs`.
 `ghcr.io/marxxxx/ai-dev-workflow/*` Features: the runtime depends on them. Run `npx @strobl_dev/adw@<version> upgrade` to
 move the Feature and base image pins; nothing else in the file is touched.
 Details: https://github.com/marxxxx/ai-dev-workflow/blob/main/docker/README.md
+
+## 7. Host GPU for the browser (Linux)
+
+The local Feature `.devcontainer/host-gpu/` installs Mesa Vulkan drivers and wraps Playwright's Chromium;
+the `--device` entry in `runArgs` passes the host's GPU (`/dev/dri`) into the container. Every Chromium that Playwright
+starts, including the Playwright MCP, then renders WebGL on the host GPU; without a usable render node it
+starts unchanged and renders on the CPU (SwiftShader), an order of magnitude or more slower.
+
+The GPU is on by default and gives the agent direct access to the host's GPU kernel driver. It needs a
+Linux host with `/dev/dri`; without it (Docker Desktop on Windows/macOS) the container does not start.
+Switch the GPU off there, or wherever you do not want it, in `.adw/.env` (not versioned):
+
+```sh
+AGENT_GPU_DEVICE=/dev/null
+```
+
+Then run `./adw.sh rebuild --force`: the launcher does not notice a changed variable by itself. VS Code
+does not read `.adw/.env`; set the variable in the environment VS Code starts from. Do not set it to an
+empty value.
+
+Check it inside the container: in a page served from `localhost`, the `WEBGL_debug_renderer_info`
+renderer names the host GPU, not `SwiftShader`.

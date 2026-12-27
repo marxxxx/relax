@@ -16,7 +16,9 @@
     "ghcr.io/marxxxx/ai-dev-workflow/playwright:1.0.2": {},
     "ghcr.io/marxxxx/ai-dev-workflow/context7:1.0.3": {},
     "ghcr.io/marxxxx/ai-dev-workflow/github-cli:1.0.0": {},
-    "ghcr.io/marxxxx/ai-dev-workflow/node-stack:1.0.3": {}
+    "ghcr.io/marxxxx/ai-dev-workflow/node-stack:1.0.3": {},
+    // Local Feature: WebGL on the host GPU instead of SwiftShader; see .adw/README.md, section 7.
+    "./host-gpu": {}
   },
   "remoteUser": "dev",
   "init": true,
@@ -41,7 +43,10 @@
     "--cap-add=SETUID",
     "--cap-add=SETGID",
     "--security-opt=no-new-privileges",
-    "--shm-size=1g"
+    "--shm-size=1g",
+    // Host GPU, on by default (Linux). Docker Desktop on Windows/macOS and hosts without /dev/dri: set
+    // AGENT_GPU_DEVICE=/dev/null in .adw/.env, or the container does not start; see .adw/README.md, section 7.
+    "--device=${localEnv:AGENT_GPU_DEVICE:/dev/dri}"
   ],
   "mounts": [
     "source=adw-workspace-${devcontainerId},target=/workspace,type=volume",

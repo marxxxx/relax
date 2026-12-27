@@ -1,0 +1,11 @@
+{
+  "id": "host-gpu",
+  "version": "1.0.0",
+  "name": "Host GPU for headless Chromium",
+  "description": "Mesa Vulkan drivers plus a wrapper around Playwright's Chromium, so WebGL renders on the host GPU instead of SwiftShader. Needs --device=/dev/dri in runArgs; see .adw/README.md, section 7.",
+  "entrypoint": "/usr/local/share/relax-gpu/gpu-entrypoint.sh",
+  "installsAfter": [
+    "ghcr.io/marxxxx/ai-dev-workflow/toolstack",
+    "ghcr.io/marxxxx/ai-dev-workflow/playwright"
+  ]
+}
