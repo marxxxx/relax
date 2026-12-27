@@ -1,11 +1,13 @@
-// Animals: birds over the clearing, gulls over the sea, a fox and a deer herd on land, and
+// Animals: birds over the clearing, gulls over the sea, a fox and a deer herd on land, horses and sheep in the yurt valley, and
 // dolphins that occasionally leap out of the water. Built from primitives when this module is
 // evaluated — imported last in main.js, so the seeded rnd() sequence of the world stays intact.
 import * as THREE from './three.js';
 import {$,isMobile,rnd,lerp,smooth} from './util.js';
-import {LAKE,SEA,FIRE,coastEdge,heightAt} from './world.js';
-import {CIRCLES,WALK_R} from './collision.js';
-import {scene} from './renderer.js';
+import {LAKE,SEA,FIRE,coastEdge,heightAt,meshHeight} from './world.js';
+import {CIRCLES,ROOMS,WALK_R} from './collision.js';
+import {scene,camera} from './renderer.js';
+import {HERDS,GAIT,valleyCircles,stockOK,placeHerd,shownOf,awake} from './herds.js';
+import {makeHorse,makeSheep} from './livestock.js';
 import {std,weatherize} from './materials.js';
 import {state,cur} from './state.js';
 import {player,setMode,rideCtl,moveAxes} from './controls.js';
@@ -84,7 +86,7 @@ function makeDeer(stag){
   const legs=[];
   for(const [x,z] of [[-.085,.22],[-.085,-.24],[.085,.22],[.085,-.24]])
     legs.push(part(new THREE.CylinderGeometry(.023,.013,.48,5).translate(0,-.24,0),g,x,.48,z,mDeer));
-  return {g,neck,head,legs,tailG,kind:'deer',anchor:neck,eyeOff:new THREE.Vector3(0,.29,.17)};
+  return {g,neck,head,legs,tailG,kind:'deer',anchor:neck,eyeOff:new THREE.Vector3(0,.29,.17),graze:[2.1,-1]};
 }
 function makeDolphin(){
   const g=new THREE.Group();
@@ -111,55 +113,66 @@ function landOK(x,z){
   for(const c of CIRCLES){const dx=x-c[0],dz=z-c[1],r=c[2]+.6;if(dx*dx+dz*dz<r*r)return false;}   // trees, rocks, path posts
   return heightAt(x,z)>SEA+.6;
 }
-function pickSpot(hx,hz,r){for(let i=0;i<14;i++){const a=rnd()*6.283,d=1+rnd()*r,x=hx+Math.cos(a)*d,z=hz+Math.sin(a)*d;if(landOK(x,z))return[x,z];}return[hx,hz];}
+function pickSpot(hx,hz,r,ok=landOK){for(let i=0;i<14;i++){const a=rnd()*6.283,d=1+rnd()*r,x=hx+Math.cos(a)*d,z=hz+Math.sin(a)*d;if(ok(x,z))return[x,z];}return[hx,hz];}
 const land=[];
 function addLand(a,hx,hz){if(!landOK(hx,hz)){const s=pickSpot(hx,hz,20);hx=s[0];hz=s[1];}
   a.x=hx;a.z=hz;a.y=heightAt(hx,hz);a.tx=null;a.tz=0;a.mode='graze';a.t=1+rnd()*2;a.flee=0;a.moving=false;a.seed=rnd()*6.28;a.home=[hx,hz];a.g.position.set(a.x,a.y,a.z);scene.add(a.g);land.push(a);}
 addLand(makeFox(),-16,11);
 for(let i=0;i<8;i++)addLand(makeDeer(i===0),24+(rnd()-.5)*14,-4+(rnd()-.5)*14);
 
+// horses and sheep: built here without rnd() (it would reshuffle the valley, which is built later), set down on the first frame, once
+// the yurts, trees and posts of the valley stand in CIRCLES / ROOMS. ok(x,z) replaces landOK for them.
+const stock=[],stockN={};let placed=false;
+for(const [kind,make] of [['horse',i=>makeHorse(i)],['sheep',i=>makeSheep(i%4===3)]]){const h=HERDS[kind],n=stockN[kind]=isMobile?h.nMobile:h.n;
+  for(let i=0;i<n;i++){const a=Object.assign(make(i),{i,x:h.home[0],y:0,z:h.home[1],tx:null,tz:0,mode:'graze',t:1+i*.7%3,flee:0,moving:false,seed:i*2.4,home:h.home,live:false});
+    a.g.rotation.y=i*2.4;a.g.visible=false;scene.add(a.g);stock.push(a);}}
+function placeStock(){placed=true;const near=valleyCircles(CIRCLES);
+  for(const kind in stockN){const ok=(x,z)=>stockOK(x,z,near,ROOMS,HERDS[kind].reach),P=placeHerd(HERDS[kind],stockN[kind],ok);
+    for(const a of stock)if(a.kind===kind){const p=P[a.i]||HERDS[kind].home;a.ok=ok;a.x=p[0];a.z=p[1];a.home=[a.x,a.z];a.y=meshHeight(a.x,a.z);a.g.position.set(a.x,a.y,a.z);}}}
+
 function step(a,dt,sp){const dx=a.tx-a.x,dz=a.tz-a.z,d=Math.hypot(dx,dz);a.moving=d>.05;
   if(a.moving){const s=Math.min(sp*dt,d)/d,nx=a.x+dx*s,nz=a.z+dz*s;
-    if(!landOK(nx,nz)){a.moving=false;return;}   // never walk through trees/rocks/lake/cabin
+    if(!(a.ok||landOK)(nx,nz)){a.moving=false;return;}   // never walk through trees/rocks/lake/cabin
     a.x=nx;a.z=nz;a.g.rotation.y=Math.atan2(dx,dz);}}
 
 // ridden: W/S walk forward/back, A/D or drag turn, Shift runs; obstacles block per axis so the animal slides along them
 function rideLand(a,dt,inp){
   const h=a.g.rotation.y-(inp.r*2.4*dt)+rideCtl.turn;rideCtl.turn=0;a.g.rotation.y=h;
-  const sp=inp.f*(inp.f<0?1:inp.run?5:a.kind==='fox'?1.6:1.9)*dt,nx=a.x+Math.sin(h)*sp,nz=a.z+Math.cos(h)*sp,ok=(x,z)=>landOK(x,z)||!landOK(a.x,a.z);
+  const sp=inp.f*(inp.f<0?1:inp.run?GAIT[a.kind].run:GAIT[a.kind].walk)*dt,nx=a.x+Math.sin(h)*sp,nz=a.z+Math.cos(h)*sp,free=a.ok||landOK,ok=(x,z)=>free(x,z)||!free(a.x,a.z);
   a.moving=Math.abs(inp.f)>.05||Math.abs(inp.r)>.3;a.mode=inp.run&&inp.f>0?'flee':'ride';
   if(ok(nx,a.z))a.x=nx;if(ok(a.x,nz))a.z=nz;}
+const LANDS=[...land,...stock];
 function updateLand(dt,env){
   const fp=state.mode==='fp';
-  for(const a of land){
-    if(!a.shown)continue;
+  for(const a of LANDS){
+    if(!a.shown||a.ok&&!a.live)continue;const G=GAIT[a.kind],free=a.ok||landOK;
     if(a===state.rider){rideLand(a,dt,moveAxes());animLand(a,dt,false);continue;}
-    const pd=fp?Math.hypot(player.x-a.x,player.z-a.z):1e9,fr=a.kind==='fox'?6:8;
+    const pd=fp?Math.hypot(player.x-a.x,player.z-a.z):1e9,fr=G.shy;
     if(pd<fr){a.mode='flee';a.flee=2.6;const d=Math.max(.001,pd);
       let tx=a.x+(a.x-player.x)/d*20,tz=a.z+(a.z-player.z)/d*20;
-      if(!landOK(tx,tz)){tx=a.x-(a.x-player.x)/d*20;tz=a.z-(a.z-player.z)/d*20;}
+      if(!free(tx,tz)){tx=a.x-(a.x-player.x)/d*20;tz=a.z-(a.z-player.z)/d*20;}
       a.tx=tx;a.tz=tz;}
     const sleep=a.kind==='fox'&&smooth(.78,.4,env.day)<.3;
-    if(a.mode==='flee'){a.flee-=dt;step(a,dt,4.4);if(a.flee<=0){a.mode='graze';a.t=1+Math.random()*2;}}
+    if(a.mode==='flee'){a.flee-=dt;step(a,dt,G.flee);if(a.flee<=0){a.mode='graze';a.t=1+Math.random()*2;}}
     else if(sleep)a.moving=false;
     else if(a.mode==='wander'){
-      if(a.tx===null){const s=pickSpot(a.home[0],a.home[1],15);a.tx=s[0];a.tz=s[1];}
-      step(a,dt,1.15);
+      if(a.tx===null){const s=pickSpot(a.home[0],a.home[1],15,free);a.tx=s[0];a.tz=s[1];}
+      step(a,dt,G.wander);
       if(!a.moving){a.mode='graze';a.t=1.5+Math.random()*4;}
-    }else{a.moving=false;a.t-=dt;if(a.t<=0){a.mode='wander';const s=pickSpot(a.home[0],a.home[1],15);a.tx=s[0];a.tz=s[1];}}
+    }else{a.moving=false;a.t-=dt;if(a.t<=0){a.mode='wander';const s=pickSpot(a.home[0],a.home[1],15,free);a.tx=s[0];a.tz=s[1];}}
     animLand(a,dt,sleep);
   }
 }
 function animLand(a,dt,sleep){
-  a.y=heightAt(a.x,a.z);a.g.position.set(a.x,sleep?a.y-.07:a.y,a.z);
+  a.y=(a.ok?meshHeight:heightAt)(a.x,a.z);a.g.position.set(a.x,sleep?a.y-.07:a.y,a.z);
   // animation: leg swing, tail wag, head/neck pitch (grazing = head down)
   const t=state.T,mv=a.moving?1:0,k=Math.min(1,dt*6),graze=a.mode==='graze';
   a.legs.forEach((l,i)=>l.rotation.x=mv*Math.sin(t*(a.mode==='flee'?13:8)+i*1.6)*.45);
   a.tailG.rotation.y=Math.sin(t*5+a.seed)*.3*(mv?1.8:1);
   if(a.kind==='fox')a.head.rotation.x=lerp(a.head.rotation.x,graze?1.1:sleep?1.15:Math.sin(t*1.8+a.seed)*.07,k);
-  else{   // deer: the whole neck goes down to graze, the head counter-rotates so the muzzle points down-forward
-    a.neck.rotation.x=lerp(a.neck.rotation.x,graze?2.1:Math.sin(t*1.8+a.seed)*.07,k);
-    a.head.rotation.x=lerp(a.head.rotation.x,graze?-1:0,k);}
+  else{   // deer, horse, sheep: the whole neck goes down to graze, the head counter-rotates so the muzzle points down-forward
+    a.neck.rotation.x=lerp(a.neck.rotation.x,graze?a.graze[0]:Math.sin(t*1.8+a.seed)*.07,k);
+    a.head.rotation.x=lerp(a.head.rotation.x,graze?a.graze[1]:0,k);}
 }
 
 // ---------- birds over the clearing (perch on roof ridge / chimney at night or in rain) ----------
@@ -267,16 +280,17 @@ function updateDolphins(dt){
 }
 
 // ---------- per-frame ----------
-export const animals={birds,gulls,land,dolphins};
+export const animals={birds,gulls,land,stock,dolphins};
 // how many animals are active at the current slider fraction (fox counts as the first land animal)
 export function animalCount(){const f=state.animalFrac;
-  return Math.round(f*NB)+Math.round(f*NG)+Math.round(f*ND)+(f<=0?0:1+Math.round(f*(land.length-1)));}
+  return Math.round(f*NB)+Math.round(f*NG)+Math.round(f*ND)+(f<=0?0:1+Math.round(f*(land.length-1)))+shownOf(f,stockN.horse)+shownOf(f,stockN.sheep);}
 // hand a ridden animal back to its own behaviour, starting from where the rider left it
 let ridden=null;
 function release(a){const p=a.g.position;
   if(a.home){a.home=[a.x,a.z];a.mode='graze';a.t=1.5+Math.random()*2;a.tx=null;a.flee=0;return;}
   a.g.rotation.x=a.g.rotation.z=0;a.spd=0;
   a.cx=p.x-Math.cos(a.ph)*a.r;a.cz=p.z-Math.sin(a.ph)*a.r;if(a.cy!==undefined)a.cy=p.y;}
+const camW=new THREE.Vector3();
 export function updateAnimals(dt,env){
   const f=state.animalFrac,nB=Math.round(f*NB),nG=Math.round(f*NG),nD=Math.round(f*ND),nL=f<=0?0:1+Math.round(f*(land.length-1));
   const rid=a=>state.xr&&a===state.rider;   // ridden in VR: active in the world, but not rendered (the rig sits at its eye)
@@ -284,6 +298,9 @@ export function updateAnimals(dt,env){
   gulls.forEach((g,i)=>{g.shown=i<nG&&cur.storm<.75;g.g.visible=g.shown&&!rid(g);});
   dolphins.forEach((d,i)=>{d.shown=i<nD;d.g.visible=d.shown&&!rid(d);});
   land.forEach((a,i)=>{a.shown=i<nL;a.g.visible=a.shown&&!rid(a);});
+  if(!placed)placeStock();
+  camera.getWorldPosition(camW);const nS={horse:shownOf(f,stockN.horse),sheep:shownOf(f,stockN.sheep)};
+  for(const a of stock){a.shown=a.i<nS[a.kind];a.live=a.shown&&awake(a,state.rider,camW.x,camW.z);a.g.visible=a.live&&!rid(a);}   // far away: neither drawn nor animated
   if(state.rider&&!state.rider.shown)state.rider=null;   // ridden animal hidden by the slider/storm -> back to plain fp
   if(ridden!==state.rider){if(ridden)release(ridden);ridden=state.rider;rideCtl.jump=false;}
   syncBtns();
@@ -303,10 +320,10 @@ export function updateAnimals(dt,env){
   aVal.textContent=animalCount();}
 
 // ---------- UI: one first-person button per kind below the "Tiere" slider ----------
-const ALL=[...land,...birds,...gulls,...dolphins];
+const ALL=[...land,...stock,...birds,...gulls,...dolphins];
 for(const a of ALL)a.shown=true;   // until the first updateAnimals frame assigns it (syncBtns runs at init)
-const KINDS=[{id:'fox',icon:'🦊',name:'Fuchs'},{id:'deer',icon:'🦌',name:'Reh'},{id:'bird',icon:'🐦',name:'Vogel'},
-  {id:'gull',icon:'🕊️',name:'Möwe'},{id:'dolphin',icon:'🐬',name:'Delfin'}]
+const KINDS=[{id:'fox',icon:'🦊',name:'Fuchs'},{id:'deer',icon:'🦌',name:'Reh'},{id:'horse',icon:'🐴',name:'Pferd'},{id:'sheep',icon:'🐑',name:'Schaf'},
+  {id:'bird',icon:'🐦',name:'Vogel'},{id:'gull',icon:'🕊️',name:'Möwe'},{id:'dolphin',icon:'🐬',name:'Delfin'}]
   .map(k=>({...k,arr:ALL.filter(a=>a.kind===k.id)}));
 const vis=k=>k.arr.filter(a=>a.shown);
 function syncBtns(){for(const k of KINDS){k.btn.disabled=!vis(k).length;

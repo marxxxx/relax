@@ -2,7 +2,7 @@
 // feet(s,dirY,dt) — the feet look: gaze pitched below -60° for FEET_T s fires once; re-arms only after looking up past -50°.
 // pick(s,i,enabled,dt) — button dwell: i = item index, -1 on the panel but on no button, -2 off the panel;
 // returns the item that fired, CLOSE after AWAY_T s off the panel, else -1. A fired button fires again only after the gaze left it.
-export const FEET_Y=Math.sin(-60*Math.PI/180),REARM_Y=Math.sin(-50*Math.PI/180),FEET_T=1.5,PICK_T=1,AWAY_T=3,CLOSE=-2,CW=1024,CH=640;
+export const FEET_Y=Math.sin(-60*Math.PI/180),REARM_Y=Math.sin(-50*Math.PI/180),FEET_T=1.5,PICK_T=1,AWAY_T=3,CLOSE=-2,CW=1024,CH=758;
 export const mkFeet=()=>({p:0,armed:true});
 export function feet(s,y,dt){
   if(y>REARM_Y){s.armed=true;s.p=0;return false;}
@@ -18,13 +18,14 @@ export function pick(s,i,en,dt){
   s.p+=dt/PICK_T;if(s.p>=1-1e-9){s.p=0;s.lock=i;return i;}
   return -1;}
 
-// ---------- layout in canvas pixels (CW×CH): title band, weather 4+3, animals 5, Absteigen / Aurora / Schließen ----------
+// ---------- layout in canvas pixels (CW×CH): title band, weather 4+3, animals 4+3 (land / air and sea), Absteigen / Aurora / Schließen ----------
 const row=(list,type,y,w,x0,gap=16)=>list.map(([id,icon,label],k)=>({id,type,icon,label,x:x0+k*(w+gap),y,w,h:104}));
 export const ITEMS=[
   ...row([['klar','☀️','Klar'],['wolken','⛅','Bewölkt'],['regen','🌧️','Regen'],['gewitter','⛈️','Gewitter']],'w',96,228,32),
   ...row([['sturm','💨','Sturm'],['schnee','❄️','Schnee'],['nebel','🌫️','Nebel']],'w',214,228,154),
-  ...row([['fox','🦊','Fuchs'],['deer','🦌','Reh'],['bird','🐦','Vogel'],['gull','🕊️','Möwe'],['dolphin','🐬','Delfin']],'a',346,179,32,16.25),
-  {id:'off',type:'x',icon:'',label:'Absteigen',x:32,y:486,w:300,h:104},
-  {id:'aurora',type:'t',icon:'🌌',label:'Aurora',x:362,y:486,w:300,h:104},
-  {id:'close',type:'x',icon:'',label:'Schließen',x:CW-32-300,y:486,w:300,h:104}];
+  ...row([['fox','🦊','Fuchs'],['deer','🦌','Reh'],['horse','🐴','Pferd'],['sheep','🐑','Schaf']],'a',346,228,32),
+  ...row([['bird','🐦','Vogel'],['gull','🕊️','Möwe'],['dolphin','🐬','Delfin']],'a',464,228,154),
+  {id:'off',type:'x',icon:'',label:'Absteigen',x:32,y:604,w:300,h:104},
+  {id:'aurora',type:'t',icon:'🌌',label:'Aurora',x:362,y:604,w:300,h:104},
+  {id:'close',type:'x',icon:'',label:'Schließen',x:CW-32-300,y:604,w:300,h:104}];
 export function hitItem(u,v){const x=u*CW,y=v*CH;return ITEMS.findIndex(it=>x>=it.x&&x<it.x+it.w&&y>=it.y&&y<it.y+it.h);}

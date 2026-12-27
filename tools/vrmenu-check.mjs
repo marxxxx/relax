@@ -5,7 +5,7 @@ import url from 'node:url';
 const root=path.resolve(path.dirname(url.fileURLToPath(import.meta.url)),'..');
 const imp=f=>import(url.pathToFileURL(path.join(root,f)).href);
 const G=await imp('web/js/gazemenu.js'),{W}=await imp('web/js/state.js');
-const {FEET_Y,REARM_Y,FEET_T,PICK_T,AWAY_T,CLOSE,mkFeet,feet,ITEMS,hitItem,mkPick,pick}=G;
+const {FEET_Y,REARM_Y,FEET_T,PICK_T,AWAY_T,CLOSE,mkFeet,feet,ITEMS,hitItem,mkPick,pick,CH}=G;
 
 let fails=0;
 const ok=(cond,msg)=>{console.log((cond?'OK   ':'FAIL ')+msg);if(!cond)fails++;};
@@ -42,14 +42,14 @@ const runP=(s,fr)=>{const out=[];fr.forEach(([i,en],k)=>{const r=pick(s,i,en,DT)
 // ---------- layout ----------
 const ids=t=>ITEMS.filter(it=>it.type===t).map(it=>it.id);
 ok(JSON.stringify(ids('w'))===JSON.stringify(Object.keys(W)),`weather items = the presets of W (${ids('w')})`);
-ok(JSON.stringify(ids('a'))===JSON.stringify(['fox','deer','bird','gull','dolphin']),`animal items = fox deer bird gull dolphin (${ids('a')})`);
+ok(JSON.stringify(ids('a'))===JSON.stringify(['fox','deer','horse','sheep','bird','gull','dolphin']),`animal items = fox deer horse sheep bird gull dolphin (${ids('a')})`);
 ok(JSON.stringify(ids('x'))===JSON.stringify(['off','close']),`action items = off close (${ids('x')})`);
 ok(JSON.stringify(ids('t'))===JSON.stringify(['aurora']),`toggle items = aurora (${ids('t')})`);
 ok(ITEMS.some(it=>it.id==='aurora'&&it.type==='t'&&it.label==='Aurora'&&it.icon==='🌌'),`aurora toggle uses the desktop label and icon`);
-ok(ITEMS.every(it=>it.label&&it.x>=0&&it.y>=0&&it.x+it.w<=1024&&it.y+it.h<=640),`every item has a label and lies inside the 1024×640 canvas`);
+ok(ITEMS.every(it=>it.label&&it.x>=0&&it.y>=0&&it.x+it.w<=1024&&it.y+it.h<=CH),`every item has a label and lies inside the 1024×${CH} canvas`);
 {let ov=0;for(let a=0;a<ITEMS.length;a++)for(let b=a+1;b<ITEMS.length;b++){const p=ITEMS[a],q=ITEMS[b];
   if(p.x<q.x+q.w&&q.x<p.x+p.w&&p.y<q.y+q.h&&q.y<p.y+p.h)ov++;}ok(ov===0,`no two items overlap (${ov})`);}
-ok(ITEMS.every((it,i)=>hitItem((it.x+it.w/2)/1024,(it.y+it.h/2)/640)===i),`hitItem at each item's centre returns that item`);
+ok(ITEMS.every((it,i)=>hitItem((it.x+it.w/2)/1024,(it.y+it.h/2)/CH)===i),`hitItem at each item's centre returns that item`);
 ok(hitItem(.002,.002)===-1&&hitItem(.5,.03)===-1,`hitItem in a corner / on the title returns -1`);
 
 console.log(fails?`${fails} check(s) failed`:'all checks passed');
