@@ -30,6 +30,7 @@ const keys={};let joyX=0,joyY=0;
 export const rideCtl={turn:0,pitch:0,jump:false};
 export const vrIn={on:false,f:0,run:false};   // VR ride input (xr.js: gaze + tap), replaces keys/joystick while riding in VR
 export function moveAxes(){
+  if(state.uiOpen)return {f:0,r:0,run:false,up:0};   // a pop-up (stone.js) suspends walking
   if(state.xr&&state.rider&&vrIn.on)return {f:vrIn.f,r:0,run:vrIn.run,up:0};
   let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joyY,r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joyX;
   const m=Math.hypot(f,r);if(m>1){f/=m;r/=m;}
@@ -49,7 +50,8 @@ canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);
   if(pointers.size===1&&state.mode==='orbit'&&e.pointerType==='touch'){const t=performance.now();if(t-lastTap<300)goHome();lastTap=t;}});
 canvas.addEventListener('pointermove',e=>{const p=pointers.get(e.pointerId);if(!p||state.xr)return;idle=0;   // VR: the headset looks around
   const dx=e.clientX-p.x,dy=e.clientY-p.y;if(dx||dy)lastTap=0;p.mv+=Math.abs(dx)+Math.abs(dy);
-  if(state.mode==='fp'){const k=e.pointerType==='touch'?.0065:.0042;
+  if(state.mode==='fp'){if(state.uiOpen){p.x=e.clientX;p.y=e.clientY;return;}   // pop-up open: no look-drag
+    const k=e.pointerType==='touch'?.0065:.0042;
     if(state.rider){rideCtl.turn-=dx*k;rideCtl.pitch=clamp(rideCtl.pitch-dy*k,-1.1,1.1);}
     else{player.yaw-=dx*k;player.pitch=clamp(player.pitch-dy*k,-1.35,1.35);}p.x=e.clientX;p.y=e.clientY;return;}
   if(pointers.size===1){if(e.buttons&2||e.shiftKey)pan(dx,dy);else{tAz-=dx*.006;tPol=clamp(tPol-dy*.005,.08,1.5);}p.x=e.clientX;p.y=e.clientY;return;}
@@ -62,7 +64,7 @@ for(const t of ['pointerup','pointercancel','lostpointercapture'])canvas.addEven
 canvas.addEventListener('dblclick',()=>{if(state.mode==='orbit')goHome();});
 canvas.addEventListener('wheel',e=>{e.preventDefault();if(state.mode==='fp')return;idle=0;hideHint();tDist=clamp(tDist*(1+Math.sign(e.deltaY)*.1),minD(),220);},{passive:false});
 
-addEventListener('keydown',e=>{if(e.code==='Escape'&&!state.xr&&(state.rider||state.mode==='fp'))setMode('orbit');   // detach from the animal (or leave fp) -> orbit, camera stays on the animal via state.watch — also works while a slider has focus
+addEventListener('keydown',e=>{if(e.code==='Escape'&&!state.xr&&!state.uiOpen&&(state.rider||state.mode==='fp'))setMode('orbit');   // detach from the animal (or leave fp) -> orbit, camera stays on the animal via state.watch — also works while a slider has focus; uiOpen: Esc closes the pop-up instead (stone.js)
   if(e.target&&e.target.type==='range')return;keys[e.code]=true;
   if(state.mode==='fp'&&/^(Arrow|Space)/.test(e.code))e.preventDefault();});
 addEventListener('keyup',e=>{keys[e.code]=false;});
