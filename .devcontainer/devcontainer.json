@@ -44,8 +44,9 @@
     "--cap-add=SETGID",
     "--security-opt=no-new-privileges",
     "--shm-size=1g",
-    // Host GPU (Linux). Docker Desktop on Windows/macOS has no /dev/dri: remove this line there.
-    "--device=/dev/dri"
+    // Host GPU, on by default (Linux). Docker Desktop on Windows/macOS and hosts without /dev/dri: set
+    // AGENT_GPU_DEVICE=/dev/null in .adw/.env, or the container does not start; see .adw/README.md, section 7.
+    "--device=${localEnv:AGENT_GPU_DEVICE:/dev/dri}"
   ],
   "mounts": [
     "source=adw-workspace-${devcontainerId},target=/workspace,type=volume",
