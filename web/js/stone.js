@@ -28,7 +28,7 @@ const box=$('greet'),inp=$('greetInput'),yes=$('greetYes'),no=$('greetNo'),del=$
 let open=false,armed=true;
 function show(){open=true;state.uiOpen=true;inp.value=state.greet;del.classList.toggle('gone',!state.greet);
   box.classList.remove('gone');yes.disabled=!inp.value.trim();inp.focus();}
-function hide(){open=false;state.uiOpen=false;box.classList.add('gone');}
+function hide(){open=false;state.uiOpen=false;box.classList.add('gone');inp.blur();}   // blur: no focus/soft keyboard left in the hidden field
 inp.addEventListener('input',()=>{yes.disabled=!inp.value.trim();});
 yes.addEventListener('click',()=>{const t=inp.value.trim();if(t){setGreeting(t);hide();}});
 no.addEventListener('click',hide);
