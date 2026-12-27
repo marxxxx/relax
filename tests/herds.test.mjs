@@ -39,6 +39,12 @@ test('no animal enters a room through its doorway',()=>{
   assert.equal(H.stockOK(473.9,-36,[],[{x:470,z:-36,r:3}]),false);
   assert.equal(H.stockOK(474.1,-36,[],[{x:470,z:-36,r:3}]),true);
   assert.equal(H.stockOK(472.9,-36,[],[{x:470,z:-36,hw:2,hd:1}]),false);});
+test('ridden head-on into a yurt, a tree or a room, the rider\'s eye stays outside',()=>{
+  const EYE={horse:1.13,sheep:.54};   // m from the pivot to the eye (livestock.js: neck z + eyeOff z)
+  for(const k of ['horse','sheep']){const h=H.HERDS[k];assert.ok(h.reach>EYE[k]+.1,k);
+    for(const [c,r,R] of [[[[470,-36,3.3]],[],3.3],[[[470,-36,.35]],[],.35],[[],[{x:470,z:-36,r:3}],3]]){
+      let d=8;while(d>0&&H.stockOK(470+d-.05,-36,c,r,h.reach))d-=.05;
+      assert.ok(d-EYE[k]>R,`${k}: eye ${(d-EYE[k]).toFixed(2)} m from the centre of r=${R}`);}}});
 test('steep ground blocks',()=>{
   let n=0;
   for(let x=CX-165;x<CX+165;x+=5)for(let z=CZ-165;z<CZ+165;z+=5){if(!H.inValley(x,z))continue;

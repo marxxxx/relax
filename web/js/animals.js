@@ -126,8 +126,8 @@ const stock=[],stockN={};let placed=false;
 for(const [kind,make] of [['horse',i=>makeHorse(i)],['sheep',i=>makeSheep(i%4===3)]]){const h=HERDS[kind],n=stockN[kind]=isMobile?h.nMobile:h.n;
   for(let i=0;i<n;i++){const a=Object.assign(make(i),{i,x:h.home[0],y:0,z:h.home[1],tx:null,tz:0,mode:'graze',t:1+i*.7%3,flee:0,moving:false,seed:i*2.4,home:h.home,live:false});
     a.g.rotation.y=i*2.4;a.g.visible=false;scene.add(a.g);stock.push(a);}}
-function placeStock(){placed=true;const near=valleyCircles(CIRCLES),ok=(x,z)=>stockOK(x,z,near,ROOMS);
-  for(const kind in stockN){const P=placeHerd(HERDS[kind],stockN[kind],ok);
+function placeStock(){placed=true;const near=valleyCircles(CIRCLES);
+  for(const kind in stockN){const ok=(x,z)=>stockOK(x,z,near,ROOMS,HERDS[kind].reach),P=placeHerd(HERDS[kind],stockN[kind],ok);
     for(const a of stock)if(a.kind===kind){const p=P[a.i]||HERDS[kind].home;a.ok=ok;a.x=p[0];a.z=p[1];a.home=[a.x,a.z];a.y=meshHeight(a.x,a.z);a.g.position.set(a.x,a.y,a.z);}}}
 
 function step(a,dt,sp){const dx=a.tx-a.x,dz=a.tz-a.z,d=Math.hypot(dx,dz);a.moving=d>.05;
