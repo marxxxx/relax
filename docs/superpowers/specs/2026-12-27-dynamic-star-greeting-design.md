@@ -10,7 +10,7 @@ Replace the hardcoded "Frohe Weihnachten / Elias" greeting with a player-driven 
 
 ## Goals
 
-- A magic standing stone on the lake shore toward the clearing. Walking up to it (first-person, on foot, not in VR) within 2.5 m opens a German pop-up once; it re-arms after you walk away.
+- A magic obelisk on the lake shore toward the clearing: a tall dark tapered monolith with a glowing, mysterious `sternengruss` inscription, a crown crystal and deterministic twinkling/rising star particles so it is easy to find. Walking up to it (first-person, on foot, not in VR) within 2.5 m opens a German pop-up once; it re-arms after you walk away.
 - The pop-up asks whether to create a star greeting: one-line text field (max 24 chars, trimmed) + Ja/Nein. With an existing greeting the field is pre-filled and a Löschen button removes it.
 - On Ja with non-empty text the stars spell the text at night — immediately if it is night, otherwise at the next nightfall; at dawn they drift out as today. One auto-fit line in the same sky direction as today; no special big star.
 - The text persists in the savegame (localStorage), is restored on reload, and "Neu beginnen" clears it.
@@ -38,7 +38,7 @@ Replace the hardcoded "Frohe Weihnachten / Elias" greeting with a player-driven 
 
 ## Design (agreed decisions + builder's calls)
 
-- `web/js/stone.js` (new, no `rnd()`): builds the stone (~1.2 m standing stone with a faintly glowing rune that brightens at night) at a fixed walkable shore spot; pushes a `CIRCLES` collider; `onGround(m,'rest','magic stone',.6)` (stones use kind 'rest' per the world.js convention); exports `STONE` and `updateStone(dt)`.
+- `web/js/stone.js` (new, no `rnd()`): builds the obelisk (~3.9 m including its pyramid tip) at a fixed walkable shore spot — a broad plinth, tapered dark shaft, pyramidion, glowing canvas inscription `sternengruss` on the clearing-facing side, a crown crystal/halo and deterministic star particles animated by `updateStone(dt)`. The shaft and plinth use `onGround(...,'base',...)`, and a 1.2 m `CIRCLES` collider covers the plinth; exports `STONE` and `updateStone(dt)`.
 - `updateStone(dt)`: active only when `state.mode==='fp' && !state.xr && !state.rider`. Within 2.5 m of the stone, pop-up closed, not yet triggered since entering the radius → open the pop-up (pre-filled when `state.greet` is set); re-arm when the distance grows past ~3.5 m. While open, `state.uiOpen` suspends walking and look-drag input (`controls.js` checks the flag); Esc or Nein closes it.
 - Pop-up markup in `index.html`, styles in `css/style.css`, logic in `stone.js`; German copy (final wording is a builder's call). The input value is always assigned via `.value`, never `innerHTML`.
 - `stargreet.js`: the one-time canvas-sampling build becomes `buildGreeting(text)`, which refills the existing geometry attributes; `setGreeting(text)` writes `state.greet` and rebuilds (empty text → zero points, hidden). Single line: the font is auto-scaled down to fit the previous maximum width and capped at today's `F1`, so short text stays modest; vertically centred on today's line-1 position. Point kinds: text stars + shooting stars only (the two-line split, the golden second line and the i-dot big star are removed). Shooting stars stay tied to `uForm`, so they only appear while a greeting is formed. All animation (spiral fly-in, twinkle, flashes, glitter wave, breathing) is unchanged. Every `setGreeting` resets `uForm` to 0 so a changed text flies in again; on Löschen the stars drift out (uForm decays) instead of popping.
