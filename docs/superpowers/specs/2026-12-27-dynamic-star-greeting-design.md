@@ -1,8 +1,8 @@
 # Dynamic star greeting via a magic stone
 
 **Date:** 2026-12-27
-**Ticket:** TBD (created at scope agreed)
-**Branch:** TBD — new ticket branch, relation to `42_star_greeting` (unmerged, no PR) to be confirmed
+**Ticket:** #44
+**Branch:** `44_dynamic_star_greeting` (cut from `42_star_greeting` HEAD; the PR contains the greeting plus this extension together)
 
 ## Intent
 
