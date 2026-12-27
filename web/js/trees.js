@@ -1,6 +1,6 @@
 import * as THREE from './three.js';
 import {isMobile,fbm,rnd,chunkInstances} from './util.js';
-import {LAKE,SEA,coastEdge,heightAt,pathDist} from './world.js';
+import {LAKE,SEA,coastEdge,heightAt,pathDist,onGround,footY} from './world.js';
 import {scene} from './renderer.js';
 import {std,weatherize} from './materials.js';
 import {CIRCLES} from './collision.js';
@@ -39,12 +39,13 @@ export const treeCrown=crown,treeTrunk=trunk,treeCrownMat=crownMat;   // reused 
 const crowns=new THREE.InstancedMesh(crown,crownMat,spots.length);
 const trunks=new THREE.InstancedMesh(trunk,std(0x4d3624),spots.length);
 const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),S=new THREE.Vector3(),P=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
-spots.forEach((s,i)=>{P.set(s[0],s[1]-.2,s[2]);Q.setFromAxisAngle(UP,s[4]);S.set(s[3],s[3]*(.9+rnd()*.3),s[3]);M.compose(P,Q,S);
+spots.forEach((s,i)=>{P.set(s[0],footY(s[0],s[2],.32*s[3],6)-.2,s[2]);   // trunk base on the lowest rendered ground under it
+  Q.setFromAxisAngle(UP,s[4]);S.set(s[3],s[3]*(.9+rnd()*.3),s[3]);M.compose(P,Q,S);
   crowns.setMatrixAt(i,M);trunks.setMatrixAt(i,M);
   c.setHSL(.27+rnd()*.07,.35+rnd()*.2,.17+rnd()*.1);crowns.setColorAt(i,c);});
 spots.forEach(t=>CIRCLES.push([t[0],t[2],.35*t[3]]));   // all trees block, also on the lower mountain slopes
 // keep trees out of the point-light (fire) shadow maps: cheap and avoids 6x tree passes
 const noPointShadow=new THREE.MeshDistanceMaterial();noPointShadow.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <project_vertex>','gl_Position=vec4(2.0,2.0,2.0,1.0);');};
 crowns.customDistanceMaterial=trunks.customDistanceMaterial=noPointShadow;
-crowns.castShadow=trunks.castShadow=true;crowns.receiveShadow=true;
+crowns.castShadow=trunks.castShadow=true;crowns.receiveShadow=true;onGround(trunks,'base','tree trunk');
 scene.add(...chunkInstances(crowns,48),...chunkInstances(trunks,48));

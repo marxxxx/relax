@@ -1,9 +1,8 @@
-<!-- DO NOT EDIT — generated from agent-src/includes/cost.md; run `node agent-src/generate.mjs` -->
-
+<!-- DO NOT EDIT — generated from @strobl_dev/adw@0.48.0 -->
 # Cost Summary
 
-How `agent-dev` totals what one run cost. Nothing is recorded during the run: a run is a **time
-window**, from the start time `agent-dev` recorded to now, over every coding-agent session on this
+How the `adw` skill totals what one run cost. Nothing is recorded during the run: a run is a **time
+window**, from the start time the `adw` skill recorded to now, over every coding-agent session on this
 machine. That automatically includes subagent sessions, whichever harness ran them.
 
 ## Collect
@@ -31,7 +30,9 @@ incomplete.
 ## Report
 
 Sum the kept rows and post one `Cost Summary` comment (see `.agents/includes/ticketing.md`), or
-print it when there is no ticket:
+print it when there is no ticket. ccusage does not read Mistral Vibe sessions: when you run in Vibe,
+post the comment anyway and add a line saying Vibe sessions are not counted, so the numbers do not
+cover this run:
 
 ```markdown
 ## Cost Summary

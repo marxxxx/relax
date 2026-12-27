@@ -3,7 +3,7 @@ import * as THREE from './three.js';
 import {$,clamp,lerp,smooth} from './util.js';
 import {canvas,camera} from './renderer.js';
 import {heightAt,SEA} from './world.js';
-import {blocked,tooSteep,floorAt,isInside,WALK_R} from './collision.js';
+import {blocked,tooSteep,floorAt,isInside,openLake,WALK_R} from './collision.js';
 import {state,cur} from './state.js';
 import {setPanel} from './ui.js';
 
@@ -28,7 +28,10 @@ const camP=new THREE.Vector3();
 const keys={};let joyX=0,joyY=0;
 // ride input: drag turns the animal (turn, consumed by animals.js) and tilts the view / flight pitch; tap = jump
 export const rideCtl={turn:0,pitch:0,jump:false};
+export const vrIn={on:false,f:0,run:false};   // VR ride input (xr.js: gaze + tap), replaces keys/joystick while riding in VR
 export function moveAxes(){
+  if(state.uiOpen)return {f:0,r:0,run:false,up:0};   // a pop-up (stone.js) suspends walking
+  if(state.xr&&state.rider&&vrIn.on)return {f:vrIn.f,r:0,run:vrIn.run,up:0};
   let f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-joyY,r=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joyX;
   const m=Math.hypot(f,r);if(m>1){f/=m;r/=m;}
   return {f,r,run:!!(keys.ShiftLeft||keys.ShiftRight)||Math.hypot(joyX,joyY)>.95,up:(keys.Space||keys.KeyE?1:0)-(keys.KeyQ||keys.KeyC?1:0)};}
@@ -47,7 +50,8 @@ canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);
   if(pointers.size===1&&state.mode==='orbit'&&e.pointerType==='touch'){const t=performance.now();if(t-lastTap<300)goHome();lastTap=t;}});
 canvas.addEventListener('pointermove',e=>{const p=pointers.get(e.pointerId);if(!p||state.xr)return;idle=0;   // VR: the headset looks around
   const dx=e.clientX-p.x,dy=e.clientY-p.y;if(dx||dy)lastTap=0;p.mv+=Math.abs(dx)+Math.abs(dy);
-  if(state.mode==='fp'){const k=e.pointerType==='touch'?.0065:.0042;
+  if(state.mode==='fp'){if(state.uiOpen){p.x=e.clientX;p.y=e.clientY;return;}   // pop-up open: no look-drag
+    const k=e.pointerType==='touch'?.0065:.0042;
     if(state.rider){rideCtl.turn-=dx*k;rideCtl.pitch=clamp(rideCtl.pitch-dy*k,-1.1,1.1);}
     else{player.yaw-=dx*k;player.pitch=clamp(player.pitch-dy*k,-1.35,1.35);}p.x=e.clientX;p.y=e.clientY;return;}
   if(pointers.size===1){if(e.buttons&2||e.shiftKey)pan(dx,dy);else{tAz-=dx*.006;tPol=clamp(tPol-dy*.005,.08,1.5);}p.x=e.clientX;p.y=e.clientY;return;}
@@ -60,8 +64,8 @@ for(const t of ['pointerup','pointercancel','lostpointercapture'])canvas.addEven
 canvas.addEventListener('dblclick',()=>{if(state.mode==='orbit')goHome();});
 canvas.addEventListener('wheel',e=>{e.preventDefault();if(state.mode==='fp')return;idle=0;hideHint();tDist=clamp(tDist*(1+Math.sign(e.deltaY)*.1),minD(),220);},{passive:false});
 
-addEventListener('keydown',e=>{if(e.code==='Escape'&&!state.xr&&(state.rider||state.mode==='fp'))setMode('orbit');   // detach from the animal (or leave fp) -> orbit, camera stays on the animal via state.watch — also works while a slider has focus
-  if(e.target&&e.target.type==='range')return;keys[e.code]=true;
+addEventListener('keydown',e=>{if(e.code==='Escape'&&!state.xr&&!state.uiOpen&&(state.rider||state.mode==='fp'))setMode('orbit');   // detach from the animal (or leave fp) -> orbit, camera stays on the animal via state.watch — also works while a slider has focus; uiOpen: Esc closes the pop-up instead (stone.js)
+  if(e.target&&(e.target.type==='range'||e.target.type==='text'))return;keys[e.code]=true;   // sliders and text fields keep their keys (space/arrows must type, not walk)
   if(state.mode==='fp'&&/^(Arrow|Space)/.test(e.code))e.preventDefault();});
 addEventListener('keyup',e=>{keys[e.code]=false;});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
@@ -121,15 +125,19 @@ export function updateCamera(dt){
   if(state.mode==='fp'){
     if(joy.style.display!=='')joy.style.display='';
     if(state.xr)drop.on=false;   // VR: no drop, no bob, no shake — the rig follows the player (xr.js), keys walk along the gaze
-    if(state.rider&&!state.xr){   // ride view: camera glued to the animal's head, the animal is steered in animals.js
+    if(state.rider){   // ride view: camera glued to the animal's head, the animal is steered in animals.js
       const r=state.rider,an=r.anchor||r.g,fly=r.kind==='bird'||r.kind==='gull';
       an.updateWorldMatrix(true,false);
-      camP.set(r.eyeOff.x,r.eyeOff.y,r.eyeOff.z).applyMatrix4(an.matrixWorld);
+      camP.set(r.eyeOff.x,r.eyeOff.y,r.eyeOff.z).applyMatrix4(an.matrixWorld);target.copy(camP);   // target: sun/shadow centre, saved view (also in VR)
+      if(!state.xr){   // VR: xr.js carries the rig to the eye
       camera.rotation.order='YXZ';
       const bp=-(an.rotation.x||0)*(r.kind==='dolphin'&&!r.jump?.3:1);   // swim bob only lightly tilts the view
       camera.rotation.set(fly?rideCtl.pitch:clamp(bp-.03+rideCtl.pitch,-1.3,1.3),r.g.rotation.y+Math.PI,0);
-      camera.position.copy(camP);target.copy(camP);
-    }else{
+      camera.position.copy(camP);
+    }}else{
+    if(!drop.on&&openLake(player.x,player.z)){   // the ice thawed under you: back to the nearest shore
+      const g=findGround(player.x,player.z);player.x=g[0];player.z=g[1];player.y=floorAt(g[0],g[1]);
+      const h=$('hint');h.textContent='Das Eis taut – zurück ans Ufer';h.classList.remove('gone');setTimeout(hideHint,4000);}
     const {f,r,run}=moveAxes(),sp=(run?4.6:2.4)*dt;
     const sy_=Math.sin(player.yaw),cy=Math.cos(player.yaw);
     const mx=(-sy_*f+cy*r)*sp,mz=(-cy*f-sy_*r)*sp;
@@ -166,5 +174,5 @@ export function updateCamera(dt){
   const gh=Math.max(heightAt(camera.position.x,camera.position.z),SEA)+(state.watch?.35:1.2);if(camera.position.y<gh)camera.position.y=gh;
   camera.lookAt(target);
   }
-  state.indoor+=((state.mode==='fp'&&isInside(player.x,player.z)?1:0)-state.indoor)*Math.min(1,dt*2.5);
+  state.indoor+=((state.mode==='fp'&&(state.rider?isInside(target.x,target.z):isInside(player.x,player.z))?1:0)-state.indoor)*Math.min(1,dt*2.5);
 }

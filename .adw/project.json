@@ -13,5 +13,12 @@
   },
   "skills": {
     "show-me": true
+  },
+  "harnesses": [
+    "claude-code",
+    "vibe"
+  ],
+  "agentDev": {
+    "discardPlan": true
   }
 }

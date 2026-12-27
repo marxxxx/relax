@@ -47,6 +47,7 @@ export function updateEnvironment(dt){
 
   skyU.uTop.value.copy(top);skyU.uHor.value.copy(hor);skyU.uSunCol.value.copy(sunCol);skyU.uSun.value.copy(sunDir);
   skyU.uStars.value=night;skyU.uCloud.value=cl;skyU.uFlash.value=state.flash*.6;
+  state.auroraFade+=((state.aurora?1:0)-state.auroraFade)*Math.min(dt*3,1);skyU.uAurora.value=state.auroraFade;
   const golden=smooth(-.12,0,sy)*(1-smooth(.1,.38,sy));
   skyU.uCloudLit.value.setRGB(1,.97,.92).lerp(c.copy(sunCol).multiplyScalar(1.5),golden*.75).multiplyScalar((.12+.88*day)*(1-cur.storm*.55)).add(c.setRGB(.03,.04,.07).multiplyScalar(night));
   skyU.uCloudDark.value.copy(hor).lerp(top,.5).multiplyScalar(.62*(1-cur.storm*.5)).lerp(c.setRGB(.25,.12,.2),golden*.25);
@@ -62,7 +63,7 @@ export function updateEnvironment(dt){
   else{sun.color.setHex(0x9fb2ff);sun.intensity=.45*smooth(-.04,-.3,sy)*(1-cl*.8)*LI;}
   hemi.color.copy(top).lerp(c.setRGB(1,1,1),.1*day).add(c.setRGB(.06,.07,.11));
   hemi.groundColor.setHex(0x3b3322).convertSRGBToLinear().multiplyScalar(.5+.9*day);
-  hemi.intensity=((.34+day*.36)*(1-cur.storm*.25)+state.flash*2.5+state.snowCover*.15*day)*LI;
+  hemi.intensity=((.34+day*.36)*(1-cur.storm*.25)+state.flash*2.5)*LI;
 
   // fog and colour grade: the post pass or the same values in the built-in path's shader chunks (VR; renderer.js)
   const fogDens=(.0026+cur.fog*.032+cur.rain*.006+cur.snow*.009)*(1-state.indoor*.85);

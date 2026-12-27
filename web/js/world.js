@@ -2,7 +2,7 @@
 import * as THREE from './three.js';
 import {clamp,smooth,fbm,vnoise,hash,isMobile} from './util.js';
 
-export const LAKE={x:30,z:-24,r:13};
+export const LAKE={x:30,z:-24,r:13,y:-1};   // y: water level
 export const FIRE=new THREE.Vector3(5.5,0,7);
 // ---- coast: to the west the plateau breaks off as a cliff down to a beach and the sea
 export const SEA=-24;
@@ -86,6 +86,9 @@ export const MTRAILS=TRAIL_CTRL.map(ctrl=>{
   const last=t.pts[t.pts.length-1];
   SUMMITS.push([last[0],last[1],last[2]]);
   return t;});
+// the big summit cairns (props.js) stand off the summit point: the first one steps aside so it never
+// blocks the mountain refuge door (refugePlan.js checks the clearance); the others stay on the point
+export const SUMMIT_CAIRN_OFF=[[-3.0,.5],[0,0],[0,0]];
 
 // ---------- the far world beyond the ring: rivers and the pass trail down to the yurt plain ----------
 // Catmull-Rom control points (a meander bend is inserted between each pair), mean half-width w, channel depth D.
@@ -95,7 +98,7 @@ const RIVER_CTRL=[
   {w:4.2,D:1.2,pts:[[560,-430],[512,-300],[486,-190],[492,-110],[530,-70],[572,-40]]},                                                                     // from the SE ring
   {w:3.6,D:1.1,pts:[[420,560],[400,470],[404,380],[424,290],[466,210]]},                                                                                    // through the NE valley
 ];
-const CAMPXZ=[468,16];   // the yurt camp (CAMP in valley.js)
+export const CAMPXZ=[468,16];   // the yurt camp (CAMP in valley.js)
 function riverPath(c,ci){
   const C=[c.pts[0]];
   for(let i=1;i<c.pts.length;i++){const a=c.pts[i-1],b=c.pts[i],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;
@@ -193,6 +196,12 @@ export function sinkBy(geo,e,embed=0){let u=UV.get(geo);
   return m>0?m+embed:0;}
 // settle a stack of meshes (parent at the origin) by its first, lowest piece
 export function settle(ms,embed){ms[0].updateMatrix();const d=sinkBy(ms[0].geometry,ms[0].matrix.elements,embed);for(const m of ms)m.position.y-=d;}
+// the lowest rendered ground under a round footprint (centre and n points on the rim of radius r): a base set there has no gap under it
+export function footY(x,z,r=0,n=8){let m=meshHeight(x,z);if(r>0)for(let k=0;k<n;k++){const a=k/n*6.283;m=Math.min(m,meshHeight(x+Math.cos(a)*r,z+Math.sin(a)*r));}return m;}
+// marks a mesh (or instanced set) that stands on the ground, for tools/ground-check.mjs: kind 'base' = no gap under its flat bottom
+// (walls, posts, trunks), 'rest' = touches the ground somewhere (stones, logs); show = the share of its height that must stay above
+// the ground (0: may sink in, scattered rocks); name groups the report
+export function onGround(m,kind,name,show=.5){m.userData.ground={kind,name,show};return m;}
 // rivers shape the ground around them: rounded bed, banks, a gently rising floodplain, then valley sides back to the land.
 // Each river lowers or raises; raising is suppressed near another river's channel, and lowering always wins (confluences).
 function riverShape(x,z,h){
@@ -215,3 +224,16 @@ export const pathDist=(x,z)=>{
     const d=onPoly(x,z,t.pts)[0];if(d<m)m=d;}
   {const d=onPoly(x,z,FAR_TRAIL.pts)[0];if(d<m)m=d;}
   return m;};
+
+// ---------- yurt camp spacing ----------
+// valley.js draws the yurt spots at random (rnd(), unchanged); a later yurt closer than YURT_GAP to an earlier one is turned around
+// the camp centre (same distance), alternating sides in small steps, to the nearest spot clear of the others, the river and the path.
+// The first (the open yurt) never moves. No rnd(): the shared random sequence stays the same.
+export const YURT_GAP=9;   // two eaves (3.7 m) and room to walk between
+export function spaceYurts(P){
+  const [cx,cz]=CAMPXZ,free=(x,z,k)=>riverDist(x,z)>=24&&pathDist(x,z)>=5.5&&P.slice(0,k).every(q=>Math.hypot(x-q[0],z-q[1])>=YURT_GAP);
+  for(let k=1;k<P.length;k++){const [x,z]=P[k];if(free(x,z,k))continue;
+    const r=Math.hypot(x-cx,z-cz),a0=Math.atan2(z-cz,x-cx);
+    for(let i=1;i<=126;i++){const a=a0+Math.ceil(i/2)*.05*(i%2?1:-1),nx=cx+Math.cos(a)*r,nz=cz+Math.sin(a)*r;
+      if(free(nx,nz,k)){P[k]=[nx,nz];break;}}}
+  return P;}

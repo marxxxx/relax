@@ -19,7 +19,7 @@ const R=await step(6,()=>load('./renderer.js'));
 const MA=await step(.5,()=>load('./materials.js'));
 await step(.5,()=>load('./sky.js'));
 await step(.5,()=>load('./lights.js'));
-const TE=await step(39.5,()=>load('./terrain.js'));
+const TE=await step(39,()=>load('./terrain.js'));
 await step(.5,()=>load('./cabin.js'));
 await step(.5,()=>load('./interior.js'));
 await step(.5,()=>load('./upstairs.js'));
@@ -38,7 +38,10 @@ const UI=await step(.5,()=>load('./ui.js'));
 const PO=await step(.5,()=>load('./post.js'));
 const ST=await step(.5,()=>load('./state.js'));
 const AN=await step(1,()=>load('./animals.js'));
-const VA=await step(14.5,()=>load('./valley.js'));   // LAST world module on purpose: keeps the seeded rnd() layout of the world above unchanged
+const VA=await step(14,()=>load('./valley.js'));   // LAST world module on purpose: keeps the seeded rnd() layout of the world above unchanged
+const RF=await step(.5,()=>load('./refuge.js'));    // mountain refuge; uses no rnd()
+const SG=await step(.5,()=>load('./stargreet.js')); // star greeting in the night sky; uses no rnd()
+const STO=await step(.5,()=>load('./stone.js'));    // magic stone by the lake; uses no rnd()
 const XR=await step(.5,()=>load('./xr.js'));       // VR mode; uses no rnd()
 const SA=await step(.5,()=>load('./save.js'));     // restores the saved view, weather and time; uses no rnd()
 const {camera,renderer,scene}=R,{WU}=MA,{state,SPEEDS}=ST,{player,setMode}=CO,{animals}=AN;
@@ -46,17 +49,22 @@ const {camera,renderer,scene}=R,{WU}=MA,{state,SPEEDS}=ST,{player,setMode}=CO,{a
 // ---------- main loop ----------
 function tick(dt){
   state.T+=dt;WU.uTime.value=state.T;
-  if(state.playing&&!state.dragging)state.hour=(state.hour+dt/SPEEDS[state.speedI][0])%24;
+  const gh=state.playing&&!state.dragging?dt/SPEEDS[state.speedI][0]:0;   // game hours this frame
+  state.hour=(state.hour+gh)%24;
 
   WE.updateWeather(dt);
   const env=EN.updateEnvironment(dt);
+  SG.updateStarGreet(dt);
+  WE.updateSnow(dt,gh,env);
   SE.updateSea(env);
   TE.updateLake(dt,env);
   EF.updateEffects(dt,env);
   PR.updatePrecipitation(dt,env);
   AN.updateAnimals(dt,env);
   VA.updateValley(dt,env);
+  RF.updateRefuge(dt,env);
   CO.updateCamera(dt);
+  STO.updateStone(dt);
   XR.updateXR(dt);
   AU.updateAudio(dt,env);
   UI.updateUI(dt,env.sy);
@@ -70,5 +78,5 @@ setTimeout(()=>$('loader').classList.add('gone'),250);
 
 let lastT=performance.now();
 function frame(now){PO.adaptRes(now-lastT);XR.frameAt(now);tick(clamp((now-lastT)/1000,0,.05));lastT=now;}
-window.__lichtung={player,setMode,animals,state,camera,vrTap:XR.onSelect,vq:XR.VQ,vrStats:false,save:SA,res:PO.RES};
+window.__lichtung={player,setMode,animals,state,camera,vrTap:XR.onSelect,vrSim:XR.vrSim,vq:XR.VQ,vrStats:false,save:SA,res:PO.RES,sg:SG,stone:STO.STONE};
 renderer.setAnimationLoop(frame);   // not window rAF: that stops while a VR session is presenting

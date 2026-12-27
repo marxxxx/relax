@@ -19,6 +19,7 @@ const grassMat=weatherize(new THREE.MeshStandardMaterial({side:THREE.DoubleSide,
   float w=sin(uTime*1.8+ip.x*0.35+ip.y*0.22)*0.6+sin(uTime*3.3+ip.y*0.8)*0.25;
   transformed.x+=(w*(0.12+uWind*0.5)+uWind*(0.25+gust*0.35))*bend;
   transformed.z+=sin(uTime*2.4+ip.y*0.5)*0.08*bend*(0.3+uWind);
+  transformed.y*=1.0-uSnow*0.9;   // buried under the snow cover
   #ifdef USE_INSTANCING
     vWPos=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;
   #else

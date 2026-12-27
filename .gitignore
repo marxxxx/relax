@@ -1,3 +1,9 @@
 .env.ai-dev
 .superpowers/
 .adw/.env
+.devcontainer/certs/*
+!.devcontainer/certs/.gitkeep
+.adw/.devcontainer.sha256
+.adw/outbox/*
+!.adw/outbox/.gitkeep
+node_modules/
